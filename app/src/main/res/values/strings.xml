@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PHP Server</string>
+    <string name="channel_status">Server status</string>
+    <string name="channel_status_desc">Persistent notification while servers are running</string>
+    <string name="channel_alerts">Server alerts</string>
+    <string name="channel_alerts_desc">A server stopped unexpectedly or failed to start</string>
+</resources>
