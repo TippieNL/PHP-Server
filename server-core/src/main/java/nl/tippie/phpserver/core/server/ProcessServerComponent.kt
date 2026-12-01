@@ -258,17 +258,24 @@ abstract class ProcessServerComponent(
     /** A previous app process may have died while its children kept running (and the port). */
     private suspend fun killStaleInstance() {
         val pid = ProcFs.readPidFile(pidFile) ?: return
-        val cmd = ProcFs.cmdline(pid) ?: return
-        val exe = runCatching { ctx.env.executable(executableId).name }.getOrNull() ?: return
-        if (!ProcFs.isAlive(pid) || !cmd.contains(exe)) return
+        val exe = runCatching { ctx.env.executable(executableId) }.getOrNull() ?: return
+        if (!ProcFs.isInstanceOf(pid, exe)) { pidFile.delete(); return }
         ctx.log.w(id.name, "Terminating stale instance (pid $pid) left by a previous session")
         val children = ProcFs.descendants(pid)
-        android.os.Process.sendSignal(pid, ManagedProcess.SIGTERM)
-        repeat(30) { if (!ProcFs.isAlive(pid)) return@repeat; delay(100) }
-        (listOf(pid) + children).filter(ProcFs::isAlive).forEach {
-            android.os.Process.sendSignal(it, ManagedProcess.SIGKILL)
+        ProcFs.signal(pid, ManagedProcess.SIGTERM)
+        for (i in 0 until 50) {
+            if (!ProcFs.isAlive(pid)) break
+            delay(100)
         }
+        (listOf(pid) + children).filter(ProcFs::isAlive).forEach { ProcFs.signal(it, ManagedProcess.SIGKILL) }
         pidFile.delete()
+    }
+
+    /** True when the pid file points at a live instance of this server (possibly from a previous app session). */
+    protected fun instanceAlive(): Boolean {
+        val pid = ProcFs.readPidFile(pidFile) ?: return false
+        val exe = runCatching { ctx.env.executable(executableId) }.getOrNull() ?: return false
+        return ProcFs.isInstanceOf(pid, exe)
     }
 
     private suspend fun checkPortFree(port: Int) {

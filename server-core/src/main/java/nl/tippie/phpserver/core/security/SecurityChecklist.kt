@@ -39,7 +39,12 @@ class SecurityChecklist(
             "Disable LAN access for MariaDB unless you need a remote SQL client.",
         ) else SecurityItem("Database only reachable locally", Risk.OK, "MariaDB listens on 127.0.0.1 and a unix socket.")
 
-        items += if (secrets.get(SecretStore.MARIADB_ROOT_PASSWORD) != null) SecurityItem(
+        val rootSecret = runCatching { secrets.get(SecretStore.MARIADB_ROOT_PASSWORD) }
+        items += if (rootSecret.isFailure) SecurityItem(
+            "Database password unreadable", Risk.CRITICAL,
+            "The stored MariaDB root password cannot be decrypted, so the app cannot manage the database.",
+            "Reinstalling the app resets the database. Export your databases with phpMyAdmin first if it still works.",
+        ) else if (rootSecret.getOrNull() != null) SecurityItem(
             "No default database credentials", Risk.OK,
             "root uses a random 24-character password stored encrypted (Android Keystore); no anonymous accounts.",
         ) else SecurityItem("Database not initialised yet", Risk.INFO, "A random root password is generated on first start.")

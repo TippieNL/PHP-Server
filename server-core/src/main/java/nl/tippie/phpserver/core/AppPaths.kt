@@ -15,7 +15,9 @@ class AppPaths(context: Context) {
     val filesDir: File = context.filesDir
 
     /** Read-only, executable directory where the package manager extracted jniLibs. */
-    val nativeLibDir: File = File(context.applicationInfo.nativeLibraryDir)
+    val nativeLibDir: File = context.applicationInfo.nativeLibraryDir?.let(::File)
+        // Documented as nullable; never crash at startup — the installer then reports missing binaries.
+        ?: File(context.filesDir.parentFile, "lib")
 
     /** Mirror of the Termux prefix: symlinks into [nativeLibDir] + extracted data files. */
     val runtimeRoot: File = File(filesDir, "runtime")

@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import nl.tippie.phpserver.core.config.PhpSettings
 import nl.tippie.phpserver.core.config.ServerSettings
+import nl.tippie.phpserver.core.runtime.RuntimeState
 import nl.tippie.phpserver.core.server.ServiceId
 import nl.tippie.phpserver.core.server.ServiceKind
 import nl.tippie.phpserver.core.server.ServiceState
@@ -96,6 +97,7 @@ fun ServerDetailScreen(
     val message by vm.message.collectAsStateWithLifecycle()
     val testResult by vm.testResult.collectAsStateWithLifecycle()
     val testing by vm.testing.collectAsStateWithLifecycle()
+    val runtime by vm.runtime.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(message) {
@@ -123,9 +125,15 @@ fun ServerDetailScreen(
                 }
             }
             if (status.state is ServiceState.NotInstalled) {
-                SectionCard {
-                    Text("${id.displayName} is not part of the installed runtime bundle. Rebuild the app with this " +
-                        "component included (scripts/fetch_runtimes.py --components ...).")
+                // Say why: a runtime problem is not the same as a component missing from the build.
+                when (val r = runtime) {
+                    is RuntimeState.Failed -> ErrorCard(r.error)
+                    is RuntimeState.NotBundled -> SectionCard { Text(r.reason) }
+                    is RuntimeState.Ready -> SectionCard {
+                        Text("${id.displayName} is not part of the installed runtime bundle. Rebuild the app with this " +
+                            "component included (scripts/fetch_runtimes.py --components ...).")
+                    }
+                    else -> SectionCard { Text("Checking the server runtimes…") }
                 }
                 return@Column
             }
@@ -195,7 +203,7 @@ private fun StatusCard(status: ServiceStatus, onStart: () -> Unit, onStop: () ->
                 FilledTonalButton(onClick = onStop) { Icon(Icons.Outlined.Stop, null); Spacer(Modifier.width(6.dp)); Text("Stop") }
                 OutlinedButton(onClick = onRestart) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.width(6.dp)); Text("Restart") }
             } else {
-                Button(onClick = onStart, enabled = !status.isBusy) {
+                Button(onClick = onStart, enabled = !status.isBusy && status.state !is ServiceState.NotInstalled) {
                     if (status.isBusy) BusyIndicator() else Icon(Icons.Outlined.PlayArrow, null)
                     Spacer(Modifier.width(6.dp)); Text(if (status.state == ServiceState.Starting) "Starting…" else "Start")
                 }

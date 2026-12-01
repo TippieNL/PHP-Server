@@ -2,7 +2,6 @@ package nl.tippie.phpserver.core.runtime
 
 import android.content.Context
 import android.os.Build
-import android.system.Os
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +15,7 @@ import nl.tippie.phpserver.core.logs.AppLog
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.util.zip.ZipInputStream
 
 sealed interface RuntimeState {
@@ -38,9 +38,11 @@ sealed interface RuntimeState {
  * between installs and the stamp records both the directory and content hash.
  */
 class RuntimeInstaller(
-    private val context: Context,
+    context: Context,
     private val paths: AppPaths,
     private val log: AppLog,
+    /** Opens a bundled asset; replaceable in tests. */
+    private val openAsset: (String) -> java.io.InputStream = context.applicationContext.assets::open,
 ) {
     private val _state = MutableStateFlow<RuntimeState>(RuntimeState.Checking)
     val state: StateFlow<RuntimeState> = _state.asStateFlow()
@@ -68,7 +70,7 @@ class RuntimeInstaller(
     private fun doEnsure(force: Boolean): RuntimeState {
         _state.value = RuntimeState.Checking
         val manifest = try {
-            context.assets.open(MANIFEST_ASSET).bufferedReader().use { RuntimeManifest.parse(it.readText()) }
+            openAsset(MANIFEST_ASSET).bufferedReader().use { RuntimeManifest.parse(it.readText()) }
         } catch (_: FileNotFoundException) {
             return RuntimeState.NotBundled(
                 "This build does not contain server runtimes. Run scripts/fetch_runtimes.py before building."
@@ -113,19 +115,19 @@ class RuntimeInstaller(
             val link = safeChild(paths.prefix, rel)
             link.parentFile?.mkdirs()
             if (link.exists() || isSymlink(link)) link.delete()
-            Os.symlink(target.absolutePath, link.absolutePath)
+            Files.createSymbolicLink(link.toPath(), target.toPath())
         }
         // Executables are also exposed under bin/ for diagnostics and PATH lookups.
         for (exe in manifest.executables.values) {
             val link = safeChild(paths.prefix, exe.path)
             if (!isSymlink(link)) {
                 link.parentFile?.mkdirs()
-                Os.symlink(File(paths.nativeLibDir, exe.lib).absolutePath, link.absolutePath)
+                Files.createSymbolicLink(link.toPath(), File(paths.nativeLibDir, exe.lib).toPath())
             }
         }
 
         _state.value = RuntimeState.Installing("Extracting configuration data")
-        context.assets.open(DATA_ASSET).use { input ->
+        openAsset(DATA_ASSET).use { input ->
             ZipInputStream(input.buffered()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
@@ -159,9 +161,7 @@ class RuntimeInstaller(
             manifest.executables.values.all { File(paths.prefix, it.path).exists() }
     }.getOrDefault(false)
 
-    private fun isSymlink(f: File): Boolean = runCatching {
-        android.system.OsConstants.S_ISLNK(Os.lstat(f.absolutePath).st_mode)
-    }.getOrDefault(false)
+    private fun isSymlink(f: File): Boolean = Files.isSymbolicLink(f.toPath())
 
     companion object {
         const val MANIFEST_ASSET = "runtime/manifest.json"

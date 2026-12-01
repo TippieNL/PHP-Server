@@ -1,6 +1,8 @@
 package nl.tippie.phpserver.core.diagnostics
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flow
 import nl.tippie.phpserver.core.apps.PhpMyAdmin
 import nl.tippie.phpserver.core.config.SettingsRepository
@@ -184,7 +186,7 @@ class Diagnostics(
                 val r = php.run(
                     listOf("-r", "\$m=@new mysqli('localhost','root',getenv('PHPSERVER_DB_PW'));" +
                         "echo \$m->connect_errno ? 'ERR '.\$m->connect_error : 'OK '.\$m->server_info;"),
-                    extraEnv = mapOf("PHPSERVER_DB_PW" to (secrets.get(SecretStore.MARIADB_ROOT_PASSWORD) ?: "")),
+                    extraEnv = mapOf("PHPSERVER_DB_PW" to (runCatching { secrets.get(SecretStore.MARIADB_ROOT_PASSWORD) }.getOrNull() ?: "")),
                 )
                 emit(
                     if (r.output.startsWith("OK")) CheckResult("PHP → MariaDB", CheckStatus.PASS, "mysqli connected: ${r.output.removePrefix("OK ").trim()}")
@@ -192,7 +194,7 @@ class Diagnostics(
                 )
             }
         }
-    }
+    }.flowOn(Dispatchers.IO) // file and network I/O must never run on the caller's (main) thread
 
     /** Writes a throw-away script into the document root, requests it, and deletes it again. */
     private suspend fun phpThroughWebServer(docRoot: String, port: Int, listening: Boolean): CheckResult {

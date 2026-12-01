@@ -99,7 +99,7 @@ class PhpMyAdminViewModel(private val c: AppContainer) : ViewModel() {
         return null
     }
 
-    fun rootPassword(): String = core.servers.mariadb.rootPassword()
+    fun rootPassword(): String = runCatching { core.servers.mariadb.rootPassword() }.getOrElse { "" }
     fun startDatabase() = c.controller.start(ServiceId.MARIADB)
     fun startWeb(id: ServiceId) = c.controller.start(id)
 }

@@ -129,7 +129,8 @@ fun SetupWizardScreen() {
     val dbPortError = dbPort.toIntOrNull()?.let(Validators::port) ?: "Enter a port"
     val portClash = db && port == dbPort
     val canContinue = when (step) {
-        3 -> runtime is RuntimeState.Ready || runtime is RuntimeState.NotBundled
+        // Failed/NotBundled may continue: the dashboard explains the problem and Settings stay reachable.
+        3 -> runtime is RuntimeState.Ready || runtime is RuntimeState.NotBundled || runtime is RuntimeState.Failed
         4 -> Validators.port(port.toIntOrNull() ?: 0) == null && (!db || Validators.port(dbPort.toIntOrNull() ?: 0) == null) && !portClash
         else -> true
     }

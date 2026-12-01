@@ -60,7 +60,13 @@ class DashboardViewModel(private val c: AppContainer) : ViewModel() {
     /** Re-inspected on resume and after changes; a missing index file means "/" returns 404. */
     val docRoot: StateFlow<DocumentRootStatus?> =
         combine(settings.filterNotNull(), docRootRefresh) { s, _ -> s.documentRoot }
-            .mapLatest { path -> withContext(Dispatchers.IO) { DocumentRoots.inspect(path) } }
+            .mapLatest { path ->
+                withContext(Dispatchers.IO) {
+                    // A fresh install has no htdocs yet: create it instead of reporting an error.
+                    DocumentRoots.ensureExists(path)
+                    DocumentRoots.inspect(path)
+                }
+            }
             .stateIn(viewModelScope, stop, null)
 
     private val _message = MutableStateFlow<String?>(null)

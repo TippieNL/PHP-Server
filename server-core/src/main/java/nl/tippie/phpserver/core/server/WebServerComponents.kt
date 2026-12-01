@@ -27,7 +27,18 @@ abstract class WebServerComponent(id: ServiceId, ctx: ComponentContext) : Proces
         phpMyAdmin = if (ctx.env.hasExecutable("php-fpm")) ctx.phpMyAdmin.mount(settings) else null,
     )
 
-    protected fun prepareDocumentRoot(settings: ServerSettings) {
+    /** Writes this server's main (once) and managed (every time) configuration files. */
+    protected abstract fun writeConfigs(settings: ServerSettings)
+
+    final override suspend fun prepare(settings: ServerSettings) {
+        prepareDocumentRoot(settings)
+        writeConfigs(settings)
+    }
+
+    /** Config tests must not touch the document root (no starter page, no directory creation). */
+    final override suspend fun prepareForTest(settings: ServerSettings) = writeConfigs(settings)
+
+    private fun prepareDocumentRoot(settings: ServerSettings) {
         val root = File(settings.documentRoot)
         if (!root.isDirectory && !root.mkdirs()) throw ServerException(
             ServerError(
@@ -54,11 +65,10 @@ class NginxComponent(ctx: ComponentContext) : WebServerComponent(ServiceId.NGINX
     private val mainConf get() = File(confDir, "nginx.conf")
     private val siteConf get() = File(confDir, "managed/default-site.conf")
 
-    override suspend fun prepare(settings: ServerSettings) {
+    override fun writeConfigs(settings: ServerSettings) {
         val p = ctx.templatePaths
         listOf("client_body", "proxy", "fastcgi", "uwsgi", "scgi").forEach { File(ctx.paths.tmpDir, "nginx/$it").mkdirs() }
         File(confDir, "conf.d").mkdirs()
-        prepareDocumentRoot(settings)
         ctx.configs.ensure(mainConf, ConfigTemplates.nginxMain(p))
         ctx.configs.write(siteConf, ConfigTemplates.nginxSite(p, site(settings)))
     }
@@ -95,9 +105,8 @@ class ApacheComponent(ctx: ComponentContext) : WebServerComponent(ServiceId.APAC
     private val mainConf get() = File(confDir, "httpd.conf")
     private val siteConf get() = File(confDir, "managed/default-site.conf")
 
-    override suspend fun prepare(settings: ServerSettings) {
+    override fun writeConfigs(settings: ServerSettings) {
         File(confDir, "conf.d").mkdirs()
-        prepareDocumentRoot(settings)
         ctx.configs.ensure(mainConf, ConfigTemplates.apacheMain(ctx.templatePaths))
         ctx.configs.write(siteConf, ConfigTemplates.apacheSite(site(settings)))
     }
@@ -132,8 +141,7 @@ class LighttpdComponent(ctx: ComponentContext) : WebServerComponent(ServiceId.LI
     private val mainConf get() = File(confDir, "lighttpd.conf")
     private val siteConf get() = File(confDir, "managed.conf")
 
-    override suspend fun prepare(settings: ServerSettings) {
-        prepareDocumentRoot(settings)
+    override fun writeConfigs(settings: ServerSettings) {
         ctx.configs.ensure(mainConf, ConfigTemplates.lighttpdMain(ctx.templatePaths))
         ctx.configs.write(siteConf, ConfigTemplates.lighttpdSite(site(settings)))
     }

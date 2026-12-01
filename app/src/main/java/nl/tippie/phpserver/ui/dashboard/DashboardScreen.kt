@@ -188,7 +188,9 @@ fun DashboardScreen(
                             ServerError(
                                 title = "Document root not accessible",
                                 message = "${d.path} ${if (!d.exists) "does not exist" else "cannot be read"}.",
-                                suggestion = "Grant \"All files access\" or choose another document root in Settings.",
+                                suggestion = if (d.path.startsWith("/storage/") || d.path.startsWith("/sdcard"))
+                                    "Grant \"All files access\" in Settings, or switch to app storage."
+                                else "Choose another document root in Settings.",
                             ),
                         ) { TextButton(onClick = onOpenSettings) { Text("Settings") } }
                     }

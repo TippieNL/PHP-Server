@@ -126,6 +126,10 @@ class SqlEditorViewModel(private val c: AppContainer, initialDb: String?, initia
 
     private fun execute(sql: String) {
         if (_running.value) return
+        if (!mariaDbRunning) {
+            _error.value = ServerError("MariaDB is not running", "Start MariaDB, then run the query again.")
+            return
+        }
         _running.value = true
         _error.value = null
         viewModelScope.launch {

@@ -18,22 +18,31 @@ import javax.crypto.spec.GCMParameterSpec
 class SecretStore(context: Context) {
     private val prefs = context.getSharedPreferences("secrets", Context.MODE_PRIVATE)
 
+    /**
+     * Returns the secret, or null when it was never stored. A stored value that
+     * cannot be decrypted throws [IllegalStateException] instead of looking
+     * "missing": silently generating a new database password would lock the app
+     * out of its own MariaDB.
+     */
     fun get(name: String): String? {
         val blob = prefs.getString(name, null) ?: return null
-        return runCatching {
+        return try {
             val raw = Base64.decode(blob, Base64.NO_WRAP)
             val iv = raw.copyOfRange(0, IV_LEN)
             val cipher = Cipher.getInstance(TRANSFORM)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(raw, IV_LEN, raw.size - IV_LEN), Charsets.UTF_8)
-        }.getOrNull()
+        } catch (e: Exception) {
+            throw IllegalStateException("Stored secret '$name' cannot be decrypted (Android Keystore key unavailable)", e)
+        }
     }
 
     fun put(name: String, value: String) {
         val cipher = Cipher.getInstance(TRANSFORM)
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val out = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(name, Base64.encodeToString(out, Base64.NO_WRAP)).apply()
+        // commit(), not apply(): a database password must be on disk before it is used.
+        check(prefs.edit().putString(name, Base64.encodeToString(out, Base64.NO_WRAP)).commit()) { "Could not store secret '$name'" }
     }
 
     fun getOrCreate(name: String, generator: () -> String): String = get(name) ?: generator().also { put(name, it) }

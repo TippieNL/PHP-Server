@@ -19,9 +19,11 @@ import androidx.core.content.ContextCompat
  * Android 11+ needs "All files access", older versions the legacy permission.
  */
 object StorageAccess {
-    fun hasSharedStorageAccess(context: Context): Boolean =
+    /** Never throws: the platform call fails when no shared storage volume is mounted. */
+    fun hasSharedStorageAccess(context: Context): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
         else ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
     fun allFilesAccessIntent(context: Context): Intent =

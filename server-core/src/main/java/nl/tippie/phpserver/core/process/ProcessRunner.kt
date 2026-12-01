@@ -47,7 +47,7 @@ class ManagedProcess(
         val exited = withTimeoutOrNull(graceMs) { awaitExit() } != null
         if (!exited) process.destroyForcibly()
         delay(100)
-        children.filter(ProcFs::isAlive).forEach { android.os.Process.sendSignal(it, SIGKILL) }
+        children.filter(ProcFs::isAlive).forEach { ProcFs.signal(it, SIGKILL) }
     }
 
     companion object {

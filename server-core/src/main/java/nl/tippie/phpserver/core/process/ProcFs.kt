@@ -58,6 +58,33 @@ object ProcFs {
         return out
     }
 
+    /** Real binary of [pid] (resolves /proc/<pid>/exe), or null if not ours or gone. */
+    fun executablePath(pid: Int): String? = runCatching { File("/proc/$pid/exe").canonicalPath }
+        .getOrNull()?.takeIf { it != "/proc/$pid/exe" }
+
+    /**
+     * True when [pid] is a live process running [executable]. Checks /proc/<pid>/exe,
+     * which is reliable even for servers that rewrite their process title
+     * (php-fpm: "php-fpm: master process (...)") and protects against PID reuse.
+     * Falls back to the command line when exe cannot be resolved.
+     */
+    fun isInstanceOf(pid: Int, executable: File): Boolean {
+        if (!isAlive(pid)) return false
+        val target = runCatching { executable.canonicalPath }.getOrDefault(executable.absolutePath)
+        if (executablePath(pid) == target) return true
+        // Interpreted wrappers report the interpreter as exe; the packaged name
+        // (libpx_bin__…) is unique enough to identify our own process.
+        return cmdline(pid)?.contains(executable.name) == true
+    }
+
+    /** Sends [signal] to [pid] (own-UID processes only, enforced by the kernel). */
+    fun signal(pid: Int, signal: Int) {
+        runCatching { signalSender(pid, signal) }
+    }
+
+    /** Test seam: Robolectric stubs android.os.Process.sendSignal as a no-op. */
+    internal var signalSender: (Int, Int) -> Unit = { pid, sig -> android.os.Process.sendSignal(pid, sig) }
+
     /** Reads a pid file written by a server; null when missing or malformed. */
     fun readPidFile(file: File): Int? = runCatching { file.readText().trim().toInt() }.getOrNull()
 }

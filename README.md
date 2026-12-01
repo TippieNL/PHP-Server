@@ -82,15 +82,20 @@ adb shell settings put global settings_enable_monitor_phantom_procs false
 ## Test
 
 ```bash
-./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 32 JVM unit tests
+./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 84 JVM tests (incl. Robolectric)
 ./gradlew :app:lintDebug                                           # 0 errors
-sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm on Ubuntu 24.04
+sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm/MariaDB on Ubuntu 24.04
 ```
 
-`validate_configs.sh` renders every config template, runs each server's own
-config checker, starts all four servers as an unprivileged user, and makes HTTP
-requests: PHP through FastCGI with the managed ini applied, a static file, and
-a `.env` request that must be blocked.
+| Suite | What it exercises |
+|---|---|
+| Unit tests | Config templates, validators, manifest parsing, path-traversal protection, SQL splitter/quoting/redaction, `mariadb --xml` parser, log helpers, config backups, phpMyAdmin packaging, syntax highlighter |
+| `ProcessLifecycleTest` (Robolectric + real processes) | Start/readiness, worker cleanup on stop, invalid config, exit during startup, start timeout, port in use, two web servers on one port, crash → auto-restart → give up, auto-restart off, SIGTERM→SIGKILL escalation, stale instance from a crashed session, restart, side-effect-free config test |
+| `RuntimeInstallerTest` | Installs the real runtime bundle: every symlink, data file and licence; up-to-date check; rebuild after an app update (new nativeLibraryDir); missing native libs |
+| `LogFollowTest` | Live tail with partial lines, truncation ("Clear") and redaction |
+| `AppUiTest` / `ScreensUiTest` (Compose on Robolectric) | Setup wizard end to end, every screen through the real navigation, config editor (edit, dirty guard, save + backup + validation, read-only managed files), SQL editor and database screens without a running server |
+| `ServiceTest` | Foreground service stops itself when nothing can start, sticky-restart recovery, no alert spam, boot receiver honours the setting |
+| `validate_configs.sh` | Generated configs on real servers, PHP via FastCGI, phpMyAdmin install + login on all three web servers, the database layer against a live MariaDB |
 
 ### Verification
 
@@ -98,7 +103,7 @@ a `.env` request that must be blocked.
 |---|---|
 | Runtime packaging: 47 Termux packages → 180 ELF files, dependency closure complete | ✅ |
 | APK contains all binaries byte-identical, `extractNativeLibs=true`, specialUse FGS | ✅ |
-| Unit tests (templates, validators, manifest, traversal protection, logs, backups, highlighter) | ✅ 32/32 |
+| JVM + Robolectric tests (unit, process lifecycle with real processes, runtime install, UI, service) | ✅ 84/84 (live-DB test runs in the validation script) |
 | Generated configs with real Nginx 1.24, Apache 2.4.58, Lighttpd 1.4.74, PHP-FPM 8.3, MariaDB 10.11, incl. phpMyAdmin install + real login on all three web servers, and the database layer (SQL editor, users, backup/restore, import) against a live MariaDB | ✅ 44/44 |
 | MariaDB bootstrap SQL + root password scheme (MariaDB 10.11 on Linux) | ✅ |
 | Android lint | ✅ 0 errors |

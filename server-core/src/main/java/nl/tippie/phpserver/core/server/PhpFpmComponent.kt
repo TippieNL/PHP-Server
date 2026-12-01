@@ -39,7 +39,7 @@ class PhpFpmComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId.
         migrateFpmInclude()
         writeManagedPools(settings)
         // Sockets left behind by a killed instance would make php-fpm refuse to bind.
-        if (!pidAlive()) {
+        if (!instanceAlive()) {
             ctx.paths.phpFpmSocket.delete()
             ctx.phpMyAdmin.socket.delete()
         }
@@ -70,8 +70,6 @@ class PhpFpmComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId.
         ctx.templatePaths, settings.php, settings.documentRoot.trimEnd('/'), ctx.paths.mariadbSocket.absolutePath,
     )
 
-    private fun pidAlive() = nl.tippie.phpserver.core.process.ProcFs.readPidFile(pidFile)
-        ?.let(nl.tippie.phpserver.core.process.ProcFs::isAlive) == true
 
     private fun base() = listOf(
         ctx.env.executable(executableId).absolutePath,

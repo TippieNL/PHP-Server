@@ -42,7 +42,19 @@ class MariaDbComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId
 
     val isInitialized: Boolean get() = initMarker.exists()
 
-    fun rootPassword(): String = ctx.secrets.getOrCreate(SecretStore.MARIADB_ROOT_PASSWORD) { SecretStore.randomPassword() }
+    fun rootPassword(): String = try {
+        ctx.secrets.getOrCreate(SecretStore.MARIADB_ROOT_PASSWORD) { SecretStore.randomPassword() }
+    } catch (e: Exception) {
+        // Any keystore failure (undecryptable value, KeyStoreException, OEM ProviderException).
+        throw ServerException(
+            ServerError(
+                "Database password unavailable",
+                "The MariaDB root password cannot be read from the Android keystore.",
+                "Restart the device and try again. If it persists, the keystore was reset; reinstalling the app resets the database.",
+                details = "${e.javaClass.simpleName}: ${e.message}",
+            )
+        )
+    }
 
     override suspend fun prepare(settings: ServerSettings) {
         ctx.configs.ensure(myCnf, ConfigTemplates.mariadbMain())

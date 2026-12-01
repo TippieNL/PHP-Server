@@ -25,6 +25,7 @@ class ServerViewModel(private val c: AppContainer, val id: ServiceId) : ViewMode
     val status: StateFlow<ServiceStatus> = component.status
     val settings: StateFlow<ServerSettings?> = core.settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val configFiles = component.configFiles()
+    val runtime = core.installer.state
     val logSources = core.logs.sources().filter { it.service == id }
 
     private val _message = MutableStateFlow<String?>(null)
@@ -110,7 +111,7 @@ class ServerViewModel(private val c: AppContainer, val id: ServiceId) : ViewMode
         } else PhpInfo("", emptyList(), (v.output + "\n" + m.output).trim().take(2000).ifBlank { "PHP exited with ${v.exitCode}" })
     }
 
-    fun mariaDbRootPassword(): String = core.servers.mariadb.rootPassword()
+    fun mariaDbRootPassword(): String = runCatching { core.servers.mariadb.rootPassword() }.getOrElse { "(unavailable: ${it.message})" }
     val mariaDbDataDir: String get() = core.paths.mariadbDataDir.path
     val mariaDbInitialized: Boolean get() = core.servers.mariadb.isInitialized
     val mariaDbSocket: String get() = core.paths.mariadbSocket.path

@@ -31,6 +31,19 @@ object DocumentRoots {
     }
 
     /**
+     * Creates a missing document root (with the starter page, like a server start
+     * would). Returns false when it cannot be created, e.g. shared storage without
+     * "All files access". Existing folders are never modified.
+     */
+    fun ensureExists(path: String): Boolean {
+        val root = File(path)
+        if (root.isDirectory) return true
+        if (!root.mkdirs()) return false
+        runCatching { DefaultSite.write(root) }
+        return true
+    }
+
+    /**
      * Writes the starter index.php. Refuses when any index file already exists:
      * user files are never overwritten.
      */

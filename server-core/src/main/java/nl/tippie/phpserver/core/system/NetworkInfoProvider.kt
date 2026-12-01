@@ -61,7 +61,7 @@ class NetworkInfoProvider(private val context: Context) {
         }
         // Interface enumeration also covers the device's own hotspot (no "active network" for it).
         val ifaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }.getOrDefault(emptyList())
-        val addrs = ifaces.filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+        val addrs = ifaces.filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) && isLanInterface(it.name) }
             .sortedBy { ifacePriority(it.name) }
             .flatMap { ni -> ni.inetAddresses.toList().filterIsInstance<Inet4Address>().map { ni.name to it.hostAddress!! } }
             .filter { (_, ip) -> isPrivate(ip) }
@@ -99,6 +99,15 @@ class NetworkInfoProvider(private val context: Context) {
     }
 
     companion object {
+        private val LAN_PREFIXES = listOf("wlan", "eth", "ap", "swlan", "softap", "rndis", "usb", "bt-pan", "ncm")
+
+        /**
+         * Only interfaces other devices can reach us through. Mobile data (rmnet, ccmni,
+         * v4-rmnet/clat, pdp) and VPN (tun) interfaces often carry 10.x / 100.64.x
+         * carrier addresses that look private but are not reachable from a LAN.
+         */
+        fun isLanInterface(name: String): Boolean = LAN_PREFIXES.any { name.startsWith(it) }
+
         fun isPrivate(ip: String): Boolean {
             val p = ip.split('.').mapNotNull { it.toIntOrNull() }
             if (p.size != 4) return false

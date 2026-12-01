@@ -40,16 +40,25 @@ class ServerService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        goForeground()
+        if (!goForeground()) {
+            // Android 12+ can refuse a foreground start (e.g. a system restart while the app is in
+            // the background). Never crash: keep the interrupted state so the app shows the banner.
+            Notifications.alert(
+                this, ServiceId.NGINX, "Servers are not running",
+                "Android did not allow restarting the servers in the background. Open the app to start them.",
+            )
+            stopSelf()
+            return START_NOT_STICKY
+        }
         startObservers()
 
         val id = intent?.getStringExtra(EXTRA_SERVICE)?.let(ServiceId::fromName)
         when (intent?.action) {
-            ACTION_START_ALL -> op { core.servers.startAll() }
-            ACTION_RESTART_ALL -> op { core.servers.restartAll() }
+            ACTION_START_ALL -> startOp { core.servers.startAll() }
+            ACTION_RESTART_ALL -> startOp { core.servers.restartAll() }
             ACTION_STOP_ALL -> op { core.servers.stopAll() }
-            ACTION_START -> id?.let { op { core.servers.start(it) } }
-            ACTION_RESTART -> id?.let { op { core.servers.restart(it) } }
+            ACTION_START -> id?.let { startOp { core.servers.start(it) } }
+            ACTION_RESTART -> id?.let { startOp { core.servers.restart(it) } }
             null -> {
                 // Restarted by the system (START_STICKY) after our process was killed:
                 // bring back what was running before.
@@ -57,7 +66,7 @@ class ServerService : LifecycleService() {
                 if (previous.isNotEmpty()) {
                     core.log.w("service", "Recovering after process restart: ${previous.joinToString()}")
                     session.dismissInterrupted()
-                    op { previous.forEach { core.servers.start(it) } }
+                    startOp { previous.forEach { core.servers.start(it) } }
                 }
             }
         }
@@ -71,10 +80,24 @@ class ServerService : LifecycleService() {
         }
     }
 
-    private fun goForeground() {
+    /**
+     * Starts must wait for the runtime check: after a process restart (sticky service,
+     * boot) the installer is still verifying, and components would report "not installed".
+     */
+    private fun startOp(block: suspend () -> Unit) = op {
+        core.installer.ensureInstalled()
+        block()
+    }
+
+    private fun goForeground(): Boolean = try {
         val n = Notifications.foreground(this, core.servers.statuses.value.values, core.servers.overall.value, null)
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, Notifications.ID_FOREGROUND, n, type)
+        true
+    } catch (e: Exception) {
+        // ForegroundServiceStartNotAllowedException (API 31+) or a missing FGS permission.
+        core.log.e("service", "Could not enter the foreground", e)
+        false
     }
 
     private fun startObservers() {
