@@ -57,18 +57,42 @@ class ConfigTemplatesTest {
     }
 
     @Test fun phpManagedIniAppliesSettingsAndOpenBasedir() {
-        val ini = ConfigTemplates.phpManagedIni(p, PhpSettings(memoryLimit = "512M", timezone = "Europe/Amsterdam"), "/sdcard/htdocs")
+        val ini = ConfigTemplates.phpManagedIni(p, PhpSettings(memoryLimit = "512M", timezone = "Europe/Amsterdam"), "/sdcard/htdocs", "/r/run/mysqld.sock")
         assertTrue(ini.contains("memory_limit = 512M"))
         assertTrue(ini.contains("date.timezone = \"Europe/Amsterdam\""))
         assertTrue(ini.contains("open_basedir = \"/sdcard/htdocs:/r/tmp\""))
-        val open = ConfigTemplates.phpManagedIni(p, PhpSettings(restrictToDocRoot = false), "/x")
+        val open = ConfigTemplates.phpManagedIni(p, PhpSettings(restrictToDocRoot = false), "/x", "/r/run/mysqld.sock")
         assertFalse(open.contains("open_basedir"))
     }
 
-    @Test fun phpIniPointsMysqlToSocket() {
-        val ini = ConfigTemplates.phpIni(p, "/r/run/mysqld.sock")
-        assertTrue(ini.contains("mysqli.default_socket = \"/r/run/mysqld.sock\""))
-        assertTrue(ini.contains("extension_dir = \"/r/usr/lib/php\""))
+    /**
+     * Regression (device report): php-fpm died with "Unable to create opcache lock file in
+     * /data/data/com.termux/files/usr/tmp". Every directive whose compiled-in default points into
+     * the Termux prefix must be set in the managed ini, which is rewritten on every start.
+     */
+    @Test fun managedIniOverridesAllCompiledInTermuxPaths() {
+        val ini = ConfigTemplates.phpManagedIni(p, PhpSettings(), "/sdcard/htdocs", "/r/run/mysqld.sock")
+        mapOf(
+            "opcache.lockfile_path" to "\"/r/tmp\"",
+            "sys_temp_dir" to "\"/r/tmp\"",
+            "upload_tmp_dir" to "\"/r/tmp\"",
+            "session.save_path" to "\"/r/tmp/sessions\"",
+            "extension_dir" to "\"/r/usr/lib/php\"",
+            "include_path" to "\".\"",
+            "mysqli.default_socket" to "\"/r/run/mysqld.sock\"",
+            "pdo_mysql.default_socket" to "\"/r/run/mysqld.sock\"",
+            "openssl.cafile" to "\"/r/usr/etc/tls/cert.pem\"",
+            "curl.cainfo" to "\"/r/usr/etc/tls/cert.pem\"",
+        ).forEach { (k, v) -> assertTrue("missing $k = $v", ini.lines().contains("$k = $v")) }
+    }
+
+    @Test fun noTemplateReferencesTheTermuxPrefix() {
+        listOf(
+            ConfigTemplates.nginxMain(p), ConfigTemplates.nginxSite(p, site), ConfigTemplates.apacheMain(p),
+            ConfigTemplates.apacheSite(site), ConfigTemplates.lighttpdMain(p), ConfigTemplates.lighttpdSite(site),
+            ConfigTemplates.phpIni(p), ConfigTemplates.phpFpmMain(p, "/r/run/php-fpm.sock"), ConfigTemplates.mariadbMain(),
+        ).forEach { assertFalse(it.lines().filterNot { l -> l.trimStart().startsWith(";") }.joinToString().contains("com.termux")) }
+        assertTrue(ConfigTemplates.nginxMain(p).contains("lock_file /r/run/nginx.lock;"))
     }
 
     @Test fun fpmPoolIsSmallAndForeground() {
@@ -99,9 +123,9 @@ class ConfigTemplatesTest {
         File(root, "conf/apache/conf.d").mkdirs()
         w("conf/lighttpd/lighttpd.conf", ConfigTemplates.lighttpdMain(paths))
         w("conf/lighttpd/managed.conf", ConfigTemplates.lighttpdSite(s.copy(port = 18082)))
-        w("conf/php/php.ini", ConfigTemplates.phpIni(paths, "$root/run/mysqld.sock"))
+        w("conf/php/php.ini", ConfigTemplates.phpIni(paths))
         w("conf/php/php-fpm.conf", ConfigTemplates.phpFpmMain(paths, "$root/run/php-fpm.sock"))
-        w("conf/php/conf.d/99-phpserver.ini", ConfigTemplates.phpManagedIni(paths, PhpSettings(), "$root/htdocs"))
+        w("conf/php/conf.d/99-phpserver.ini", ConfigTemplates.phpManagedIni(paths, PhpSettings(), "$root/htdocs", "$root/run/mysqld.sock"))
         w("conf/mariadb/my.cnf", ConfigTemplates.mariadbMain())
     }
 

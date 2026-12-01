@@ -42,6 +42,7 @@ object ConfigTemplates {
         |daemon off;
         |master_process on;
         |pid ${p.run}/nginx.pid;
+        |lock_file ${p.run}/nginx.lock;
         |error_log ${p.logs}/nginx-error.log warn;
         |
         |events {
@@ -237,10 +238,11 @@ object ConfigTemplates {
         |php_admin_flag[log_errors] = on
         |""".trimMargin()
 
-    fun phpIni(p: Paths, mysqlSocket: String) = """
+    fun phpIni(p: Paths) = """
         |; php.ini (yours to edit).
-        |; NOTE: values set in the app's PHP settings are written to conf.d/99-phpserver.ini,
-        |; which is loaded after this file and therefore takes precedence.
+        |; NOTE: conf.d/99-phpserver.ini is loaded after this file and takes precedence. It holds
+        |; the values from the app's PHP settings and all runtime paths (temp, sessions, sockets,
+        |; extensions, TLS), which must point into the app's private storage.
         |[PHP]
         |engine = On
         |short_open_tag = Off
@@ -248,26 +250,14 @@ object ConfigTemplates {
         |error_reporting = E_ALL
         |log_errors = On
         |error_log = ${p.logs}/php-error.log
-        |extension_dir = "${p.prefix}/lib/php"
-        |sys_temp_dir = "${p.tmp}"
-        |upload_tmp_dir = "${p.tmp}"
         |file_uploads = On
         |allow_url_fopen = On
         |allow_url_include = Off
         |default_charset = "UTF-8"
         |
         |[Session]
-        |session.save_path = "${p.tmp}/sessions"
         |session.use_strict_mode = 1
         |session.cookie_httponly = 1
-        |
-        |[MySQL]
-        |mysqli.default_socket = "$mysqlSocket"
-        |pdo_mysql.default_socket = "$mysqlSocket"
-        |
-        |[TLS]
-        |openssl.cafile = "${p.prefix}/etc/tls/cert.pem"
-        |curl.cainfo = "${p.prefix}/etc/tls/cert.pem"
         |
         |[opcache]
         |opcache.enable = 1
@@ -277,8 +267,23 @@ object ConfigTemplates {
         |opcache.revalidate_freq = 2
         |""".trimMargin()
 
-    fun phpManagedIni(p: Paths, php: PhpSettings, documentRoot: String) = buildString {
+    fun phpManagedIni(p: Paths, php: PhpSettings, documentRoot: String, mysqlSocket: String) = buildString {
         appendLine(MANAGED_HEADER.prependIndent("; "))
+        appendLine()
+        appendLine("; Runtime paths. The Termux-built PHP has /data/data/com.termux/... compiled in as")
+        appendLine("; the default for these, which does not exist inside this app.")
+        appendLine("extension_dir = \"${p.prefix}/lib/php\"")
+        appendLine("include_path = \".\"")
+        appendLine("sys_temp_dir = \"${p.tmp}\"")
+        appendLine("upload_tmp_dir = \"${p.tmp}\"")
+        appendLine("session.save_path = \"${p.tmp}/sessions\"")
+        appendLine("opcache.lockfile_path = \"${p.tmp}\"")
+        appendLine("mysqli.default_socket = \"$mysqlSocket\"")
+        appendLine("pdo_mysql.default_socket = \"$mysqlSocket\"")
+        appendLine("openssl.cafile = \"${p.prefix}/etc/tls/cert.pem\"")
+        appendLine("curl.cainfo = \"${p.prefix}/etc/tls/cert.pem\"")
+        appendLine()
+        appendLine("; PHP settings from the app")
         appendLine("memory_limit = ${php.memoryLimit}")
         appendLine("upload_max_filesize = ${php.uploadMaxFilesize}")
         appendLine("post_max_size = ${php.postMaxSize}")

@@ -58,6 +58,16 @@ check "nginx -t"        as_user nginx -t -p "$PREFIX/" -e "$WORK/logs/nginx-erro
 check "apache -t"       as_user "$APACHE" -t -d "$PREFIX" -f "$C/apache/httpd.conf"
 check "lighttpd -tt"    as_user lighttpd -tt -f "$C/lighttpd/lighttpd.conf" -m /usr/lib/lighttpd
 check "php-fpm -t"      as_user "$PHP_FPM" -t -y "$C/php/php-fpm.conf" -c "$C/php/php.ini"
+# PHP must see the app's paths, not compiled-in defaults (regression: opcache lock file).
+# Debian ships opcache as a loadable extension; PHP 8.5 (on the device) has it built in.
+php_paths() {
+  local ext; ext=$(php -n -r 'echo ini_get("extension_dir");')
+  runuser -u "$USER_NAME" -- env PHP_INI_SCAN_DIR="$C/php/conf.d" php -c "$C/php/php.ini" \
+    -d "zend_extension=$ext/opcache.so" \
+    -r 'echo ini_get("opcache.lockfile_path"), "|", ini_get("session.save_path"), "|", sys_get_temp_dir();' \
+    | grep -qx "$WORK/tmp|$WORK/tmp/sessions|$WORK/tmp"
+}
+check "php effective paths" php_paths
 
 echo "== live requests"
 pids=()

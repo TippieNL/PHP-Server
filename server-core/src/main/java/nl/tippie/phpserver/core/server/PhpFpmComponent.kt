@@ -33,12 +33,16 @@ class PhpFpmComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId.
         val p = ctx.templatePaths
         scanDir.mkdirs()
         File(ctx.paths.tmpDir, "sessions").mkdirs()
-        ctx.configs.ensure(phpIni, ConfigTemplates.phpIni(p, ctx.paths.mariadbSocket.absolutePath))
+        ctx.configs.ensure(phpIni, ConfigTemplates.phpIni(p))
         ctx.configs.ensure(fpmConf, ConfigTemplates.phpFpmMain(p, ctx.paths.phpFpmSocket.absolutePath))
-        ctx.configs.write(managedIni, ConfigTemplates.phpManagedIni(p, settings.php, settings.documentRoot.trimEnd('/')))
+        ctx.configs.write(managedIni, managedIniContent(settings))
         // A socket left behind by a killed instance would make php-fpm refuse to bind.
         if (!pidAlive()) ctx.paths.phpFpmSocket.delete()
     }
+
+    private fun managedIniContent(settings: ServerSettings) = ConfigTemplates.phpManagedIni(
+        ctx.templatePaths, settings.php, settings.documentRoot.trimEnd('/'), ctx.paths.mariadbSocket.absolutePath,
+    )
 
     private fun pidAlive() = nl.tippie.phpserver.core.process.ProcFs.readPidFile(pidFile)
         ?.let(nl.tippie.phpserver.core.process.ProcFs::isAlive) == true
@@ -63,12 +67,9 @@ class PhpFpmComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId.
     override suspend fun restoreDefault(file: ConfigFile) {
         val p = ctx.templatePaths
         when (file.file) {
-            phpIni -> ctx.configs.write(phpIni, ConfigTemplates.phpIni(p, ctx.paths.mariadbSocket.absolutePath))
+            phpIni -> ctx.configs.write(phpIni, ConfigTemplates.phpIni(p))
             fpmConf -> ctx.configs.write(fpmConf, ConfigTemplates.phpFpmMain(p, ctx.paths.phpFpmSocket.absolutePath))
-            managedIni -> ctx.configs.write(
-                managedIni,
-                ConfigTemplates.phpManagedIni(p, ctx.settings.current().php, ctx.settings.current().documentRoot),
-            )
+            managedIni -> ctx.configs.write(managedIni, managedIniContent(ctx.settings.current()))
         }
     }
 }
