@@ -79,7 +79,7 @@ adb shell settings put global settings_enable_monitor_phantom_procs false
 ## Test
 
 ```bash
-./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 27 JVM unit tests
+./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 32 JVM unit tests
 ./gradlew :app:lintDebug                                           # 0 errors
 sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm on Ubuntu 24.04
 ```
@@ -95,7 +95,7 @@ a `.env` request that must be blocked.
 |---|---|
 | Runtime packaging: 47 Termux packages → 180 ELF files, dependency closure complete | ✅ |
 | APK contains all binaries byte-identical, `extractNativeLibs=true`, specialUse FGS | ✅ |
-| Unit tests (templates, validators, manifest, traversal protection, logs, backups, highlighter) | ✅ 27/27 |
+| Unit tests (templates, validators, manifest, traversal protection, logs, backups, highlighter) | ✅ 32/32 |
 | Generated configs with real Nginx 1.24, Apache 2.4.58, Lighttpd 1.4.74, PHP-FPM 8.3 | ✅ 14/14 |
 | MariaDB bootstrap SQL + root password scheme (MariaDB 10.11 on Linux) | ✅ |
 | Android lint | ✅ 0 errors |

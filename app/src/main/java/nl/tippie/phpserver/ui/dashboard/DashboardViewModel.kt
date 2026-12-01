@@ -2,16 +2,22 @@ package nl.tippie.phpserver.ui.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nl.tippie.phpserver.AppContainer
+import nl.tippie.phpserver.core.server.DocumentRootStatus
+import nl.tippie.phpserver.core.server.DocumentRoots
 import nl.tippie.phpserver.core.server.ServiceId
 import nl.tippie.phpserver.core.server.ServiceState
 import nl.tippie.phpserver.core.system.DeviceStats
@@ -48,6 +54,27 @@ class DashboardViewModel(private val c: AppContainer) : ViewModel() {
             storagePaths = { listOf("App data" to core.paths.filesDir.path, "Document root" to s.documentRoot) },
         )
     }.stateIn(viewModelScope, stop, null)
+
+    private val docRootRefresh = MutableStateFlow(0)
+
+    /** Re-inspected on resume and after changes; a missing index file means "/" returns 404. */
+    val docRoot: StateFlow<DocumentRootStatus?> =
+        combine(settings.filterNotNull(), docRootRefresh) { s, _ -> s.documentRoot }
+            .mapLatest { path -> withContext(Dispatchers.IO) { DocumentRoots.inspect(path) } }
+            .stateIn(viewModelScope, stop, null)
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message = _message.asStateFlow()
+    fun messageShown() { _message.value = null }
+
+    fun refreshDocRoot() { docRootRefresh.value++ }
+
+    fun createStarterPage() = viewModelScope.launch {
+        val path = settings.value?.documentRoot ?: return@launch
+        val result = withContext(Dispatchers.IO) { DocumentRoots.createStarterPage(path) }
+        _message.value = result.fold({ "Created ${it.path}" }, { "Could not create the page: ${it.message}" })
+        refreshDocRoot()
+    }
 
     private val _publicIp = MutableStateFlow<PublicIpState>(PublicIpState.Unknown)
     val publicIp = _publicIp.asStateFlow()

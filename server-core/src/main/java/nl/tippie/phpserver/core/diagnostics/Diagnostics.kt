@@ -7,6 +7,7 @@ import nl.tippie.phpserver.core.net.PortProbe
 import nl.tippie.phpserver.core.runtime.RuntimeInstaller
 import nl.tippie.phpserver.core.runtime.RuntimeState
 import nl.tippie.phpserver.core.security.SecretStore
+import nl.tippie.phpserver.core.server.DocumentRoots
 import nl.tippie.phpserver.core.server.MariaDbClient
 import nl.tippie.phpserver.core.server.PhpCli
 import nl.tippie.phpserver.core.server.ServerManager
@@ -61,15 +62,28 @@ class Diagnostics(
             else CheckResult("Port $port", CheckStatus.FAIL, "Nothing is listening on port $port")
         )
 
+        val docRoot = DocumentRoots.inspect(s.documentRoot)
         val local = PortProbe.httpGet("http://127.0.0.1:$port/")
+        val localServer = local.server?.let { " from $it" } ?: ""
         emit(
             when {
-                local.code != null -> CheckResult(
-                    "Localhost HTTP", if (local.code < 500) CheckStatus.PASS else CheckStatus.WARN,
-                    "HTTP ${local.code}${local.server?.let { " from $it" } ?: ""}",
-                    if (local.code >= 500) "The server answered with an error; check its error log and PHP-FPM." else null,
+                local.code == null -> CheckResult("Localhost HTTP", CheckStatus.FAIL, local.error ?: "No response")
+                local.code == 404 && docRoot.missingIndex -> CheckResult(
+                    "Localhost HTTP", CheckStatus.WARN,
+                    "HTTP 404$localServer: ${s.documentRoot} has no index.php or index.html, so the site root " +
+                        "(\"/\") has nothing to show. Files are still served at their own paths.",
+                    "Add an index.php/index.html, or use \"Create starter page\" on the dashboard.",
                 )
-                else -> CheckResult("Localhost HTTP", CheckStatus.FAIL, local.error ?: "No response")
+                local.code == 403 || local.code == 404 -> CheckResult(
+                    "Localhost HTTP", CheckStatus.WARN, "HTTP ${local.code}$localServer for \"/\"",
+                    if (!docRoot.readable) "The server cannot read ${s.documentRoot}. Check storage permissions."
+                    else "Check the document root and the web server's error log.",
+                )
+                local.code >= 500 -> CheckResult(
+                    "Localhost HTTP", CheckStatus.WARN, "HTTP ${local.code}$localServer",
+                    "The server answered with an error; check its error log and PHP-FPM.",
+                )
+                else -> CheckResult("Localhost HTTP", CheckStatus.PASS, "HTTP ${local.code}$localServer")
             }
         )
 
@@ -87,12 +101,22 @@ class Diagnostics(
                 )
                 else -> {
                     val lan = PortProbe.httpGet("http://$lanIp:$port/")
-                    if (lan.code != null) CheckResult(
-                        "LAN access", CheckStatus.PASS,
-                        "Reachable at http://$lanIp:$port on this device's LAN interface.",
-                        "Other devices can still be blocked by Wi-Fi client isolation or guest networks; " +
-                            "open the URL from another device to confirm.",
-                    ) else CheckResult("LAN access", CheckStatus.FAIL, "http://$lanIp:$port: ${lan.error}")
+                    when {
+                        lan.code == null -> CheckResult("LAN access", CheckStatus.FAIL, "http://$lanIp:$port: ${lan.error}")
+                        // A different answer than on localhost means another process/device holds the address.
+                        lan.server != local.server || lan.code != local.code -> CheckResult(
+                            "LAN access", CheckStatus.WARN,
+                            "http://$lanIp:$port answered HTTP ${lan.code} from ${lan.server ?: "an unknown server"}, " +
+                                "but localhost answered HTTP ${local.code} from ${local.server ?: "an unknown server"}.",
+                            "Another server may be using this address. Stop other server apps (KSWEB, Termux) and retry.",
+                        )
+                        else -> CheckResult(
+                            "LAN access", CheckStatus.PASS,
+                            "http://$lanIp:$port is answered by the same server as localhost (HTTP ${lan.code}).",
+                            "Other devices can still be blocked by Wi-Fi client isolation or guest networks; " +
+                                "open the URL from another device to confirm.",
+                        )
+                    }
                 }
             }
         )

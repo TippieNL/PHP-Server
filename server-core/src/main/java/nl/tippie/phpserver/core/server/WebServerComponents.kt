@@ -37,7 +37,11 @@ abstract class WebServerComponent(id: ServiceId, ctx: ComponentContext) : Proces
                     "Choose another document root in Settings.",
             )
         )
+        // Only an empty folder gets the starter page; existing sites are never touched.
         if (root.list().isNullOrEmpty()) DefaultSite.write(root)
+        else if (DocumentRoots.inspect(root.path).missingIndex) {
+            ctx.log.w(id.name, "${root.path} has no index.php/index.html: requests for / will return 404")
+        }
     }
 }
 

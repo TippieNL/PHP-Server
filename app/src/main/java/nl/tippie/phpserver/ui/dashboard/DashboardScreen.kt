@@ -110,6 +110,8 @@ fun DashboardScreen(
     val runtime by vm.runtime.collectAsStateWithLifecycle()
     val interrupted by vm.interrupted.collectAsStateWithLifecycle()
     val publicIp by vm.publicIp.collectAsStateWithLifecycle()
+    val docRoot by vm.docRoot.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
 
@@ -122,8 +124,11 @@ fun DashboardScreen(
         }
     }
 
+    LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.messageShown() } }
+
     var batteryRestricted by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
+        vm.refreshDocRoot()
         val pm = context.getSystemService(PowerManager::class.java)
         batteryRestricted = !pm.isIgnoringBatteryOptimizations(context.packageName)
         onPauseOrDispose { }
@@ -172,6 +177,31 @@ fun DashboardScreen(
                     onDiagnostics = onOpenDiagnostics,
                     onSecurity = onOpenSecurity,
                 )
+            }
+            docRoot?.let { d ->
+                when {
+                    !d.exists || !d.readable -> item {
+                        ErrorCard(
+                            ServerError(
+                                title = "Document root not accessible",
+                                message = "${d.path} ${if (!d.exists) "does not exist" else "cannot be read"}.",
+                                suggestion = "Grant \"All files access\" or choose another document root in Settings.",
+                            ),
+                        ) { TextButton(onClick = onOpenSettings) { Text("Settings") } }
+                    }
+                    d.missingIndex -> item {
+                        ErrorCard(
+                            ServerError(
+                                title = "No start page in the document root",
+                                message = "${d.path} contains ${d.entryCount} item${if (d.entryCount == 1) "" else "s"} but no " +
+                                    "index.php or index.html, so opening the server address shows \"Not Found\". " +
+                                    "Files are still served at their own paths, e.g. /folder/page.php.",
+                                suggestion = "Add your own index file, or create a starter page (existing files are not changed).",
+                            ),
+                            warning = true,
+                        ) { Button(onClick = vm::createStarterPage) { Text("Create starter page") } }
+                    }
+                }
             }
             item { AddressCard(lanUrl, localUrl, s, statuses[s.webServer], network) }
             item { Text("Services", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp)) }
