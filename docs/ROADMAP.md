@@ -31,8 +31,9 @@ compile-, unit- and host-tested only (see README › Verification).
 
 ## Phase 4: MariaDB management 🟡 / ⏳
 - 🟡 Server lifecycle, in-app bootstrap, random root password (Keystore), LAN toggle, client wrapper
-- ⏳ Database list/create/drop, users and grants, import/export (`mariadb-dump` is bundled), backups/restore
-- ⏳ SQL editor with results table and history (the highlighter already supports SQL)
+- 🟡 Database list/create/drop, tables, users and grants, import/export, backups/restore (`DatabaseService` on the bundled `mariadb`/`mariadb-dump` clients; host-validated end to end)
+- 🟡 SQL editor: per-statement results and affected rows, NULL-safe grid, destructive-statement confirmation, history with secrets redacted
+- ⏳ Scheduled database backups (Phase 6 scheduler)
 
 ## Phase 5: File manager & code editor ⏳
 - Browse/create/rename/copy/move/delete restricted to the document root, ZIP, upload/download (SAF for import/export)

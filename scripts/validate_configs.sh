@@ -10,7 +10,7 @@
 # It does NOT verify Android-specific behaviour (W^X, SELinux, bionic binaries).
 #
 # Requirements (Ubuntu 24.04): nginx-core apache2-bin lighttpd php8.3-fpm php8.3-cli
-#   php8.3-mysql php8.3-mbstring php8.3-xml mariadb-server-core mariadb-client-core curl
+#   php8.3-mysql php8.3-mbstring php8.3-xml mariadb-server-core mariadb-client curl
 # Usage: sudo scripts/validate_configs.sh        (root is needed to create a test user)
 set -euo pipefail
 
@@ -23,7 +23,7 @@ DB_PW=ValidatePw$(date +%s)
 PHP_FPM=$(command -v php-fpm8.3 || command -v php-fpm || true)
 APACHE=$(command -v apache2 || echo /usr/sbin/apache2)
 
-for b in nginx lighttpd "$APACHE" "$PHP_FPM" php curl mariadbd mariadb; do
+for b in nginx lighttpd "$APACHE" "$PHP_FPM" php curl mariadbd mariadb mariadb-dump; do
   command -v "$b" >/dev/null || { echo "missing: $b"; exit 2; }
 done
 
@@ -91,7 +91,7 @@ trap cleanup EXIT
 S=/usr/share/mysql
 { printf 'create database if not exists mysql;\nuse mysql;\nSET @auth_root_socket=NULL;\n'
   for f in mysql_system_tables.sql mysql_performance_tables.sql mysql_system_tables_data.sql fill_help_tables.sql maria_add_gis_sp_bootstrap.sql mysql_sys_schema.sql; do cat "$S/$f"; echo; done
-  printf "\nDELETE FROM mysql.global_priv WHERE User='';\nUPDATE mysql.global_priv SET Priv=JSON_SET(Priv, '\$.plugin', 'mysql_native_password', '\$.authentication_string', PASSWORD('%s')) WHERE User='root';\n" "$DB_PW"
+  printf "\nDELETE FROM mysql.global_priv WHERE User='';\nDELETE FROM mysql.global_priv WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');\nUPDATE mysql.global_priv SET Priv=JSON_SET(Priv, '\$.plugin', 'mysql_native_password', '\$.authentication_string', PASSWORD('%s')) WHERE User='root';\n" "$DB_PW"
 } > "$WORK/tmp/bootstrap.sql"
 DBARGS=(--defaults-file="$C/mariadb/my.cnf" --basedir=/usr --datadir="$WORK/data" --tmpdir="$WORK/tmp")
 check "mariadb bootstrap" bash -c "runuser -u $USER_NAME -- mariadbd ${DBARGS[*]} --bootstrap --log-warnings=0 --enforce-storage-engine= --skip-networking < $WORK/tmp/bootstrap.sql"
@@ -138,6 +138,15 @@ for spec in nginx:18080 apache:18081 lighttpd:18082; do
   check "$name pma runs in its own pool"  bash -c "curl -fsS $u/phpmyadmin/__probe.php | grep -qx '$PMA:$WORK/tmp|0|8191'"
   check "$name phpMyAdmin login (root)"   pma_login "$port"
 done
+
+echo "== database management (DatabaseService against the real MariaDB)"
+db_e2e() {
+  (cd "$REPO" && ./gradlew -q :server-core:testDebugUnitTest --tests '*DatabaseServiceHostTest*' \
+     -Pphpserver.mariadbSocket="$WORK/run/mysqld.sock" -Pphpserver.mariadbPassword="$DB_PW" --rerun-tasks) || return 1
+  # A skipped test must not count as a pass.
+  grep -q 'skipped="0" failures="0" errors="0"' "$REPO"/server-core/build/test-results/testDebugUnitTest/*DatabaseServiceHostTest.xml
+}
+check "databases, SQL editor, users, backup/restore, import" db_e2e
 
 for spec in nginx:nginx-error.log apache:apache-error.log lighttpd:lighttpd-error.log php-fpm:php-fpm.log php:php-error.log; do
   f="$WORK/logs/${spec##*:}"; [ -s "$f" ] && { echo "-- ${spec%%:*} log tail"; tail -4 "$f" | sed 's/^/      /'; }

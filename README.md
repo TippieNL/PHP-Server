@@ -19,6 +19,8 @@ modern UI and a modular architecture.
 | Background | Foreground service with live status notification (Stop all / Restart), crash alerts, recovery after process kill, boot start, Wi-Fi/wake locks, battery-optimisation guidance |
 | PHP | php.ini quick settings, open_basedir sandbox, version/extension info, FastCGI via unix socket |
 | MariaDB | First-start initialisation, random root password in the Android Keystore, local-only by default |
+| Databases | Overview (version, uptime, connections), create/drop databases (typed confirmation), tables, users (create, password, grant/revoke per database, delete; root and system accounts protected), backups (create, restore, save to device, delete), export/import .sql/.sql.gz via the system file picker |
+| SQL editor | Syntax highlighting, run all or selection, per-statement results with affected rows, NULL vs 'NULL', result grid (tap a cell for the full value), confirmation before DROP/DELETE/UPDATE/ALTER/…, history with passwords redacted |
 | phpMyAdmin | One-tap installer: downloads 5.2.3, verifies the pinned SHA-256, installs in app storage, serves it at a configurable path (default `/phpmyadmin`) through its own isolated PHP-FPM pool |
 | Configuration | Editor with syntax highlighting, line numbers, find/replace, undo/redo, native config test, automatic backups, restore default |
 | Logs | Live tail, per-server sources, severity filter, search, copy, share, clear, rotation |
@@ -26,8 +28,8 @@ modern UI and a modular architecture.
 | Tools | End-to-end diagnostics (localhost vs LAN vs internet), security checklist |
 | Setup | 6-step first-run wizard (permissions, storage, runtime, configuration) |
 
-Not implemented yet: multiple websites/virtual hosts,
-built-in database management UI and SQL editor, file manager, FTP, scheduler, HTTPS.
+Not implemented yet: multiple websites/virtual hosts, file manager, FTP,
+scheduler, HTTPS.
 These sections are left out of the UI rather than shown as dead buttons.
 
 ## How it runs server binaries on Android
@@ -97,7 +99,7 @@ a `.env` request that must be blocked.
 | Runtime packaging: 47 Termux packages → 180 ELF files, dependency closure complete | ✅ |
 | APK contains all binaries byte-identical, `extractNativeLibs=true`, specialUse FGS | ✅ |
 | Unit tests (templates, validators, manifest, traversal protection, logs, backups, highlighter) | ✅ 32/32 |
-| Generated configs with real Nginx 1.24, Apache 2.4.58, Lighttpd 1.4.74, PHP-FPM 8.3, MariaDB 10.11, incl. phpMyAdmin install + real login on all three web servers | ✅ 43/43 |
+| Generated configs with real Nginx 1.24, Apache 2.4.58, Lighttpd 1.4.74, PHP-FPM 8.3, MariaDB 10.11, incl. phpMyAdmin install + real login on all three web servers, and the database layer (SQL editor, users, backup/restore, import) against a live MariaDB | ✅ 44/44 |
 | MariaDB bootstrap SQL + root password scheme (MariaDB 10.11 on Linux) | ✅ |
 | Android lint | ✅ 0 errors |
 | **On an Android device** (exec from nativeLibraryDir, symlinked libs, SELinux, FGS) | ⚠️ not yet tested: no device or emulator was available in the build environment |

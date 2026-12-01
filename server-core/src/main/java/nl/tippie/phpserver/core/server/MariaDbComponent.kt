@@ -7,7 +7,9 @@ import nl.tippie.phpserver.core.config.ServerSettings
 import nl.tippie.phpserver.core.process.ExecResult
 import nl.tippie.phpserver.core.process.ProcessRunner
 import nl.tippie.phpserver.core.security.SecretStore
+import nl.tippie.phpserver.core.database.SqlExecutor
 import java.io.File
+import java.io.InputStream
 import java.io.SequenceInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,6 +98,8 @@ class MariaDbComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId
         val footer = """
             |
             |DELETE FROM mysql.global_priv WHERE User='';
+            |-- root@<hostname> is unusable with skip-name-resolve (my.cnf) and only confuses user lists.
+            |DELETE FROM mysql.global_priv WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');
             |UPDATE mysql.global_priv SET Priv=JSON_SET(Priv, '$.plugin', 'mysql_native_password',
             |  '$.authentication_string', PASSWORD('$password')) WHERE User='root';
             |""".trimMargin()
@@ -142,7 +146,7 @@ class MariaDbComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId
  * duration of one command — never on the command line, where other processes
  * of this UID could read them from /proc.
  */
-class MariaDbClient(private val ctx: ComponentContext, private val server: MariaDbComponent) {
+class MariaDbClient(private val ctx: ComponentContext, private val server: MariaDbComponent) : SqlExecutor {
 
     suspend fun ping(): ExecResult = withCredentials { cnf ->
         ProcessRunner.exec(
@@ -151,13 +155,19 @@ class MariaDbClient(private val ctx: ComponentContext, private val server: Maria
         )
     }
 
-    /** Runs SQL and returns tab-separated output (header row first). */
-    suspend fun query(sql: String, database: String? = null): ExecResult = withCredentials { cnf ->
-        val args = mutableListOf(
-            ctx.env.executable("mariadb").absolutePath, "--defaults-extra-file=${cnf.absolutePath}", "--batch",
+    override suspend fun client(args: List<String>, stdin: (() -> InputStream)?, timeoutMs: Long, maxOutput: Int): ExecResult =
+        withCredentials { cnf ->
+            ProcessRunner.exec(
+                listOf(ctx.env.executable("mariadb").absolutePath, "--defaults-extra-file=${cnf.absolutePath}") + args,
+                ctx.env.environment(), ctx.paths.tmpDir, timeoutMs, stdin, maxOutput, mergeStderr = false,
+            )
+        }
+
+    override suspend fun dump(args: List<String>, out: File, timeoutMs: Long): ExecResult = withCredentials { cnf ->
+        ProcessRunner.exec(
+            listOf(ctx.env.executable("mariadb-dump").absolutePath, "--defaults-extra-file=${cnf.absolutePath}") + args,
+            ctx.env.environment(), ctx.paths.tmpDir, timeoutMs, mergeStderr = false, stdoutFile = out,
         )
-        if (database != null) args += "--database=$database"
-        ProcessRunner.exec(args, ctx.env.environment(), ctx.paths.tmpDir, 60_000, stdin = { sql.byteInputStream() })
     }
 
     private suspend fun <T> withCredentials(block: suspend (File) -> T): T {
@@ -167,7 +177,7 @@ class MariaDbClient(private val ctx: ComponentContext, private val server: Maria
             cnf.setWritable(false, false); cnf.setWritable(true, true)
             cnf.writeText(
                 "[client]\nuser=root\npassword=${server.rootPassword()}\n" +
-                    "socket=${ctx.paths.mariadbSocket.absolutePath}\nprotocol=SOCKET\n"
+                    "socket=${ctx.paths.mariadbSocket.absolutePath}\nprotocol=SOCKET\ndefault-character-set=utf8mb4\n"
             )
             return block(cnf)
         } finally {

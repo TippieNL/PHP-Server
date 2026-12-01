@@ -39,7 +39,7 @@ dependencies {
 // `-Pphpserver.renderDir=<dir>` makes ConfigTemplatesTest write all generated configs
 // there, for validation with real server binaries (scripts/validate_configs.sh).
 tasks.withType<Test>().configureEach {
-    listOf("phpserver.renderDir", "phpserver.pmaDownloadTo", "phpserver.pmaZip").forEach { key ->
+    listOf("phpserver.renderDir", "phpserver.pmaDownloadTo", "phpserver.pmaZip", "phpserver.mariadbSocket", "phpserver.mariadbPassword").forEach { key ->
         (project.findProperty(key) as String?)?.let { systemProperty(key, it) }
     }
 }

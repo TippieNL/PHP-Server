@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 import nl.tippie.phpserver.core.apps.PhpMyAdmin
 import nl.tippie.phpserver.core.config.ConfigFileManager
 import nl.tippie.phpserver.core.config.SettingsRepository
+import nl.tippie.phpserver.core.database.DatabaseService
+import nl.tippie.phpserver.core.database.SqlHistory
 import nl.tippie.phpserver.core.diagnostics.Diagnostics
 import nl.tippie.phpserver.core.logs.AppLog
 import nl.tippie.phpserver.core.logs.LogRepository
@@ -71,6 +73,8 @@ class ServerCore(context: Context) {
     )
     val php = PhpCli(componentContext, phpFpm)
     val database = MariaDbClient(componentContext, mariadb)
+    val databases = DatabaseService(database, java.io.File(paths.filesDir, "backups/db"), paths.tmpDir)
+    val sqlHistory = SqlHistory(java.io.File(paths.filesDir, "sql-history.json"))
     val diagnostics = Diagnostics(installer, settings, servers, php, database, network, secrets, phpMyAdmin)
     val security = SecurityChecklist(paths, secrets, phpMyAdmin)
 
