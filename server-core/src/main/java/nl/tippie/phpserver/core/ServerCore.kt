@@ -8,6 +8,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import nl.tippie.phpserver.core.apps.PhpMyAdmin
 import nl.tippie.phpserver.core.config.ConfigFileManager
 import nl.tippie.phpserver.core.config.SettingsRepository
 import nl.tippie.phpserver.core.diagnostics.Diagnostics
@@ -53,7 +54,9 @@ class ServerCore(context: Context) {
     val network = NetworkInfoProvider(app)
 
     private val events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    private val componentContext = ComponentContext(paths, installer, environment, configs, settings, secrets, log, scope, events)
+    val phpMyAdmin = PhpMyAdmin(paths, log, scope)
+    private val componentContext =
+        ComponentContext(paths, installer, environment, configs, settings, secrets, log, scope, events, phpMyAdmin)
 
     private val phpFpm = PhpFpmComponent(componentContext)
     private val mariadb = MariaDbComponent(componentContext)
@@ -68,8 +71,8 @@ class ServerCore(context: Context) {
     )
     val php = PhpCli(componentContext, phpFpm)
     val database = MariaDbClient(componentContext, mariadb)
-    val diagnostics = Diagnostics(installer, settings, servers, php, database, network, secrets)
-    val security = SecurityChecklist(paths, secrets)
+    val diagnostics = Diagnostics(installer, settings, servers, php, database, network, secrets, phpMyAdmin)
+    val security = SecurityChecklist(paths, secrets, phpMyAdmin)
 
     init {
         scope.launch { installer.state.collect { servers.refreshInstallState() } }

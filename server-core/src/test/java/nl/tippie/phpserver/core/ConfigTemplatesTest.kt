@@ -113,11 +113,23 @@ class ConfigTemplatesTest {
         val paths = ConfigTemplates.Paths(
             prefix = "@PREFIX@", conf = "$root/conf", logs = "$root/logs", run = "$root/run", tmp = "$root/tmp",
         )
-        val s = ConfigTemplates.Site(18080, "127.0.0.1", "$root/htdocs", true, "$root/run/php-fpm.sock", "64M")
+        // phpMyAdmin: installed through the app's own code path when the release zip is provided.
+        val pmaDir = File(root, "apps/phpmyadmin")
+        val pmaZip = System.getProperty("phpserver.pmaZip")?.let(::File)
+        val mount = if (pmaZip != null) {
+            nl.tippie.phpserver.core.apps.PhpMyAdminPackage.extract(pmaZip, pmaDir)
+            nl.tippie.phpserver.core.apps.PhpMyAdminPackage.configure(
+                pmaDir, nl.tippie.phpserver.core.apps.PhpMyAdminRelease.VERSION, "$root/run/mysqld.sock", File(root, "tmp/phpmyadmin"),
+            )
+            ConfigTemplates.AppMount("phpmyadmin", pmaDir.path, "$root/run/php-fpm-pma.sock")
+        } else null
+        val s = ConfigTemplates.Site(18080, "127.0.0.1", "$root/htdocs", true, "$root/run/php-fpm.sock", "64M", mount)
         fun w(rel: String, text: String) = File(root, rel).apply { parentFile!!.mkdirs(); writeText(text) }
         w("conf/nginx/nginx.conf", ConfigTemplates.nginxMain(paths))
         w("conf/nginx/managed/default-site.conf", ConfigTemplates.nginxSite(paths, s))
         File(root, "conf/nginx/conf.d").mkdirs()
+        w("conf/php/fpm.d/00-readme.conf", "; generated pools\n")
+        mount?.let { w("conf/php/fpm.d/phpmyadmin.conf", ConfigTemplates.phpMyAdminPool(paths, it)) }
         w("conf/apache/httpd.conf", ConfigTemplates.apacheMain(paths))
         w("conf/apache/managed/default-site.conf", ConfigTemplates.apacheSite(s.copy(port = 18081)))
         File(root, "conf/apache/conf.d").mkdirs()

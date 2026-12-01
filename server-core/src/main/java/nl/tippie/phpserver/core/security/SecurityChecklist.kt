@@ -14,7 +14,11 @@ data class SecurityItem(val title: String, val risk: Risk, val detail: String, v
  * Evaluates the current configuration against common mistakes when serving
  * from a phone. Reads real config files so manual edits are taken into account.
  */
-class SecurityChecklist(private val paths: AppPaths, private val secrets: SecretStore) {
+class SecurityChecklist(
+    private val paths: AppPaths,
+    private val secrets: SecretStore,
+    private val phpMyAdmin: nl.tippie.phpserver.core.apps.PhpMyAdmin,
+) {
 
     suspend fun evaluate(s: ServerSettings): List<SecurityItem> = withContext(Dispatchers.IO) {
         val items = mutableListOf<SecurityItem>()
@@ -74,6 +78,14 @@ class SecurityChecklist(private val paths: AppPaths, private val secrets: Secret
             "${infoFiles.joinToString()} may expose phpinfo() output (paths, versions, environment).",
             "Delete them when you are done testing.",
         ) else SecurityItem("No phpinfo/test scripts found", Risk.OK, "Checked the top level of the document root.")
+
+        if (phpMyAdmin.isInstalled()) {
+            items += if (s.webLanAccess) SecurityItem(
+                "phpMyAdmin reachable from the network", Risk.WARNING,
+                "Anyone on your Wi-Fi can open /${s.phpMyAdminPath}/ and try to log in to the database.",
+                "Use a less guessable URL path in the phpMyAdmin screen, or turn off LAN access when not needed.",
+            ) else SecurityItem("phpMyAdmin local only", Risk.OK, "Served at /${s.phpMyAdminPath}/ on this device only.")
+        }
 
         items += SecurityItem(
             "Hidden files blocked", Risk.OK,

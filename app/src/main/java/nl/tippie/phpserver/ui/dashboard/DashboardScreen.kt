@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -100,6 +101,7 @@ fun DashboardScreen(
     onOpenDiagnostics: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSecurity: () -> Unit,
+    onOpenPhpMyAdmin: () -> Unit,
 ) {
     val vm = appViewModel { DashboardViewModel(it) }
     val statuses by vm.statuses.collectAsStateWithLifecycle()
@@ -176,6 +178,7 @@ fun DashboardScreen(
                     onLogs = onOpenLogs,
                     onDiagnostics = onOpenDiagnostics,
                     onSecurity = onOpenSecurity,
+                    onPhpMyAdmin = onOpenPhpMyAdmin,
                 )
             }
             docRoot?.let { d ->
@@ -325,8 +328,10 @@ private fun QuickActions(
     onLogs: () -> Unit,
     onDiagnostics: () -> Unit,
     onSecurity: () -> Unit,
+    onPhpMyAdmin: () -> Unit,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip(onClick = onPhpMyAdmin, label = { Text("phpMyAdmin") }, leadingIcon = { Icon(Icons.Outlined.Storage, null) })
         AssistChip(onClick = onOpenSite, enabled = webRunning, label = { Text("Open website") },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) })
         AssistChip(onClick = onLogs, label = { Text("View logs") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ReceiptLong, null) })

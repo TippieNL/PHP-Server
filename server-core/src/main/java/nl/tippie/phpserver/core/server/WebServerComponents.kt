@@ -24,6 +24,7 @@ abstract class WebServerComponent(id: ServiceId, ctx: ComponentContext) : Proces
         phpEnabled = ctx.env.hasExecutable("php-fpm"),
         phpSocket = ctx.paths.phpFpmSocket.absolutePath,
         maxBodySize = settings.php.postMaxSize,
+        phpMyAdmin = if (ctx.env.hasExecutable("php-fpm")) ctx.phpMyAdmin.mount(settings) else null,
     )
 
     protected fun prepareDocumentRoot(settings: ServerSettings) {

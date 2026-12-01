@@ -114,6 +114,15 @@ class ServerManager(
         return targets.sortedBy { order.indexOf(it.kind) }.map { it to start(it) }
     }
 
+    /**
+     * Re-applies generated configuration to whatever is running: PHP-FPM first
+     * (pools), then the web servers (mounts). Stopped servers pick it up on start.
+     */
+    suspend fun applyConfigChanges() {
+        if (phpFpm.status.value.isRunning) phpFpm.restart()
+        ServiceId.webServers.map(::component).filter { it.status.value.isRunning }.forEach { it.restart() }
+    }
+
     /** Two of our own web servers on the same port is a configuration error, reported clearly. */
     private suspend fun conflictFor(id: ServiceId): ServerError? {
         val settings = ctx.settings.current()

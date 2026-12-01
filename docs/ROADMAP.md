@@ -27,7 +27,7 @@ compile-, unit- and host-tested only (see README › Verification).
 - PHP settings (memory, upload, post, execution time, timezone, display_errors, open_basedir)
 - PHP runtime info (version, extensions) and end-to-end diagnostics
 - ⏳ Multiple websites / virtual hosts (Websites section + setup wizard) — needs Room for site definitions
-- ⏳ phpMyAdmin download/installation workflow (PHP extensions it needs are already compiled in)
+- 🟡 phpMyAdmin installer: pinned 5.2.3 + SHA-256, app-private install, alias mount on all web servers, isolated PHP-FPM pool, configurable path, diagnostics + security checklist entries (host-validated incl. login; device-verified ⏳)
 
 ## Phase 4: MariaDB management 🟡 / ⏳
 - 🟡 Server lifecycle, in-app bootstrap, random root password (Keystore), LAN toggle, client wrapper

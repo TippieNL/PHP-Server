@@ -59,6 +59,7 @@ class SettingsRepository(context: Context, private val defaultDocRoot: String) {
             wifiLock = this[K.wifiLock] ?: d.wifiLock,
             wakeLock = this[K.wakeLock] ?: d.wakeLock,
             logMaxSizeMb = this[K.logMax] ?: d.logMaxSizeMb,
+            phpMyAdminPath = this[K.pmaPath] ?: d.phpMyAdminPath,
         )
     }
 
@@ -85,6 +86,7 @@ class SettingsRepository(context: Context, private val defaultDocRoot: String) {
         this[K.wifiLock] = s.wifiLock
         this[K.wakeLock] = s.wakeLock
         this[K.logMax] = s.logMaxSizeMb
+        this[K.pmaPath] = s.phpMyAdminPath
     }
 
     private object K {
@@ -109,5 +111,6 @@ class SettingsRepository(context: Context, private val defaultDocRoot: String) {
         val wifiLock = booleanPreferencesKey("wifi_lock")
         val wakeLock = booleanPreferencesKey("wake_lock")
         val logMax = intPreferencesKey("log_max_mb")
+        val pmaPath = stringPreferencesKey("phpmyadmin_path")
     }
 }

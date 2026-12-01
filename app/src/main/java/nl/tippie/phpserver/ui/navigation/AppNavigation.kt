@@ -24,6 +24,7 @@ import nl.tippie.phpserver.ui.config.ConfigEditorScreen
 import nl.tippie.phpserver.ui.dashboard.DashboardScreen
 import nl.tippie.phpserver.ui.diagnostics.DiagnosticsScreen
 import nl.tippie.phpserver.ui.logs.LogsScreen
+import nl.tippie.phpserver.ui.phpmyadmin.PhpMyAdminScreen
 import nl.tippie.phpserver.ui.servers.ServerDetailScreen
 import nl.tippie.phpserver.ui.servers.ServersScreen
 import nl.tippie.phpserver.ui.settings.AboutScreen
@@ -41,6 +42,7 @@ object Routes {
     const val DIAGNOSTICS = "diagnostics"
     const val ABOUT = "about"
     const val SECURITY = "security"
+    const val PHPMYADMIN = "phpmyadmin"
 
     fun logs(source: String? = null) = if (source == null) "logs" else "logs?source=$source"
     fun server(id: ServiceId) = "server/${id.name}"
@@ -57,7 +59,7 @@ private enum class TopLevel(val route: String, val label: String, val icon: Imag
 /** Sub-screens highlight their parent destination in the navigation bar/rail. */
 private fun topLevelFor(route: String?): TopLevel = when {
     route == null -> TopLevel.DASHBOARD
-    route.startsWith("server") || route.startsWith("config") -> TopLevel.SERVERS
+    route.startsWith("server") || route.startsWith("config") || route == Routes.PHPMYADMIN -> TopLevel.SERVERS
     route.startsWith("logs") -> TopLevel.LOGS
     route == Routes.SETTINGS || route == Routes.ABOUT || route == Routes.SECURITY -> TopLevel.SETTINGS
     else -> TopLevel.DASHBOARD
@@ -106,6 +108,7 @@ private fun AppNavHost(nav: NavHostController) {
                 onOpenDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                 onOpenSettings = { nav.navigateTopLevel(Routes.SETTINGS) },
                 onOpenSecurity = { nav.navigate(Routes.SECURITY) },
+                onOpenPhpMyAdmin = { nav.navigate(Routes.PHPMYADMIN) },
             )
         }
         composable(Routes.SERVERS) { ServersScreen(onOpenServer = { nav.navigate(Routes.server(it)) }) }
@@ -127,6 +130,7 @@ private fun AppNavHost(nav: NavHostController) {
                 onBack = { nav.popBackStack() },
                 onOpenConfig = { index -> nav.navigate(Routes.config(id, index)) },
                 onOpenLog = { source -> nav.navigate(Routes.logs(source)) },
+                onOpenPhpMyAdmin = { nav.navigate(Routes.PHPMYADMIN) },
             )
         }
         composable(
@@ -139,5 +143,6 @@ private fun AppNavHost(nav: NavHostController) {
         composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.ABOUT) { AboutScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.SECURITY) { SecurityScreen(onBack = { nav.popBackStack() }) }
+        composable(Routes.PHPMYADMIN) { PhpMyAdminScreen(onBack = { nav.popBackStack() }) }
     }
 }

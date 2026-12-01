@@ -2,6 +2,7 @@ package nl.tippie.phpserver.core.diagnostics
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import nl.tippie.phpserver.core.apps.PhpMyAdmin
 import nl.tippie.phpserver.core.config.SettingsRepository
 import nl.tippie.phpserver.core.net.PortProbe
 import nl.tippie.phpserver.core.runtime.RuntimeInstaller
@@ -38,6 +39,7 @@ class Diagnostics(
     private val db: MariaDbClient,
     private val network: NetworkInfoProvider,
     private val secrets: SecretStore,
+    private val phpMyAdmin: PhpMyAdmin,
 ) {
     fun run(): Flow<CheckResult> = flow {
         val s = settings.current()
@@ -139,6 +141,31 @@ class Diagnostics(
                 else CheckResult("PHP execution", CheckStatus.FAIL, v.output.take(500).ifBlank { "exit ${v.exitCode}" })
             )
             emit(phpThroughWebServer(s.documentRoot, port, listening))
+        }
+
+        // phpMyAdmin ---------------------------------------------------------
+        if (phpMyAdmin.isInstalled()) {
+            val path = s.phpMyAdminPath
+            emit(
+                if (!listening) CheckResult("phpMyAdmin", CheckStatus.SKIPPED, "Web server is not listening.")
+                else {
+                    val r = PortProbe.httpGet("http://127.0.0.1:$port/$path/")
+                    when {
+                        r.code == 200 && r.bodySnippet.contains("phpMyAdmin", ignoreCase = true) ->
+                            CheckResult("phpMyAdmin", CheckStatus.PASS, "Login page served at /$path/")
+                        r.code == 502 || r.code == 503 -> CheckResult(
+                            "phpMyAdmin", CheckStatus.FAIL, "HTTP ${r.code}: its PHP pool is not reachable.",
+                            "Restart PHP-FPM so it picks up the phpMyAdmin pool.",
+                        )
+                        r.code == 404 -> CheckResult(
+                            "phpMyAdmin", CheckStatus.FAIL, "HTTP 404 at /$path/.",
+                            "Restart the web server so it picks up the /$path mapping.",
+                        )
+                        else -> CheckResult("phpMyAdmin", CheckStatus.FAIL,
+                            "HTTP ${r.code ?: "-"} ${r.error ?: r.bodySnippet.take(200)}")
+                    }
+                }
+            )
         }
 
         // Database -----------------------------------------------------------

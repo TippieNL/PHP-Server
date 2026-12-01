@@ -88,6 +88,7 @@ fun ServerDetailScreen(
     onBack: () -> Unit,
     onOpenConfig: (Int) -> Unit,
     onOpenLog: (String) -> Unit,
+    onOpenPhpMyAdmin: () -> Unit,
 ) {
     val vm = appViewModel(key = id.name) { ServerViewModel(it, id) }
     val status by vm.status.collectAsStateWithLifecycle()
@@ -133,7 +134,7 @@ fun ServerDetailScreen(
             when (id.kind) {
                 ServiceKind.WEB -> WebSection(id, s, vm)
                 ServiceKind.PHP -> PhpSection(s, vm)
-                ServiceKind.DATABASE -> MariaDbSection(s, vm)
+                ServiceKind.DATABASE -> MariaDbSection(s, vm, onOpenPhpMyAdmin)
             }
 
             SectionCard(title = "Configuration") {
@@ -315,7 +316,7 @@ private fun PhpField(label: String, value: String, error: String?, type: Keyboar
 }
 
 @Composable
-private fun MariaDbSection(s: ServerSettings, vm: ServerViewModel) {
+private fun MariaDbSection(s: ServerSettings, vm: ServerViewModel, onOpenPhpMyAdmin: () -> Unit) {
     val context = LocalContext.current
     var reveal by rememberSaveable { mutableStateOf(false) }
     val password = remember { vm.mariaDbRootPassword() }
@@ -344,5 +345,11 @@ private fun MariaDbSection(s: ServerSettings, vm: ServerViewModel) {
         KeyValueRow("Socket", vm.mariaDbSocket, mono = true)
         KeyValueRow("Data directory", vm.mariaDbDataDir, mono = true)
         KeyValueRow("Initialised", if (vm.mariaDbInitialized) "Yes" else "On first start")
+        Text(
+            "Port ${s.port(ServiceId.MARIADB)} speaks the MySQL protocol for PHP and SQL clients — it is not a web page. " +
+                "Use phpMyAdmin to manage databases in the browser.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = onOpenPhpMyAdmin) { Text("phpMyAdmin") }
     }
 }

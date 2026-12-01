@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import nl.tippie.phpserver.core.AppPaths
+import nl.tippie.phpserver.core.apps.PhpMyAdmin
 import nl.tippie.phpserver.core.ServerError
 import nl.tippie.phpserver.core.config.ConfigFileManager
 import nl.tippie.phpserver.core.config.ConfigTemplates
@@ -51,6 +52,7 @@ class ComponentContext(
     val log: AppLog,
     val scope: CoroutineScope,
     val events: MutableSharedFlow<ServerEvent>,
+    val phpMyAdmin: PhpMyAdmin,
 ) {
     val templatePaths: ConfigTemplates.Paths
         get() = ConfigTemplates.Paths(

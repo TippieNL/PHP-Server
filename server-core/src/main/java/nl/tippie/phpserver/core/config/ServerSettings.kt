@@ -37,6 +37,8 @@ data class ServerSettings(
     val wifiLock: Boolean = true,
     val wakeLock: Boolean = false,
     val logMaxSizeMb: Int = 5,
+    /** URL path phpMyAdmin is served at, without slashes. */
+    val phpMyAdminPath: String = "phpmyadmin",
 ) {
     fun port(id: ServiceId): Int = ports[id] ?: id.defaultPort ?: 0
 }
@@ -56,6 +58,12 @@ object Validators {
 
     fun timezone(value: String): String? =
         if (value in TimeZone.getAvailableIDs()) null else "Unknown timezone (e.g. Europe/Amsterdam)"
+
+    private val urlPathRegex = Regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+    /** Single URL path segment, e.g. "phpmyadmin" (used inside generated server configs). */
+    fun urlPath(value: String): String? =
+        if (urlPathRegex.matches(value)) null else "Use 1–64 letters, digits, '-' or '_' (no slashes)"
 
     /** Rejects relative paths and anything inside protected system areas. */
     fun documentRoot(value: String): String? = when {
