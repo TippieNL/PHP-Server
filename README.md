@@ -82,7 +82,8 @@ adb shell settings put global settings_enable_monitor_phantom_procs false
 ## Test
 
 ```bash
-./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 84 JVM tests (incl. Robolectric)
+./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 89 JVM tests (incl. Robolectric)
+scripts/check_regex_icu.sh         # every regex compiled with ICU, Android's regex engine
 ./gradlew :app:lintDebug                                           # 0 errors
 sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm/MariaDB on Ubuntu 24.04
 ```
@@ -95,6 +96,7 @@ sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm/MariaDB 
 | `LogFollowTest` | Live tail with partial lines, truncation ("Clear") and redaction |
 | `AppUiTest` / `ScreensUiTest` (Compose on Robolectric) | Setup wizard end to end, every screen through the real navigation, config editor (edit, dirty guard, save + backup + validation, read-only managed files), SQL editor and database screens without a running server |
 | `ServiceTest` | Foreground service stops itself when nothing can start, sticky-restart recovery, no alert spam, boot receiver honours the setting |
+| `RegexPortabilityTest` + `check_regex_icu.sh` | Every regex literal checked for constructs Android's ICU engine rejects, then compiled and run with real ICU (the JVM engine is more lenient) |
 | `validate_configs.sh` | Generated configs on real servers, PHP via FastCGI, phpMyAdmin install + login on all three web servers, the database layer against a live MariaDB |
 
 ### Verification
@@ -103,7 +105,7 @@ sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm/MariaDB 
 |---|---|
 | Runtime packaging: 47 Termux packages → 180 ELF files, dependency closure complete | ✅ |
 | APK contains all binaries byte-identical, `extractNativeLibs=true`, specialUse FGS | ✅ |
-| JVM + Robolectric tests (unit, process lifecycle with real processes, runtime install, UI, service) | ✅ 84/84 (live-DB test runs in the validation script) |
+| JVM + Robolectric tests (unit, process lifecycle with real processes, runtime install, UI, service) | ✅ 89/89 (live-DB test runs in the validation script) |
 | Generated configs with real Nginx 1.24, Apache 2.4.58, Lighttpd 1.4.74, PHP-FPM 8.3, MariaDB 10.11, incl. phpMyAdmin install + real login on all three web servers, and the database layer (SQL editor, users, backup/restore, import) against a live MariaDB | ✅ 44/44 |
 | MariaDB bootstrap SQL + root password scheme (MariaDB 10.11 on Linux) | ✅ |
 | Android lint | ✅ 0 errors |

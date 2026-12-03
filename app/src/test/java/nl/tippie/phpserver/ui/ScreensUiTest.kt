@@ -1,5 +1,7 @@
 package nl.tippie.phpserver.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -71,6 +73,30 @@ class ScreensUiTest {
         rule.onAllNodesWithText("Close").onFirst().performClick()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.waitUntil(5_000) { backPressed }
+    }
+
+    /** Device report: opening php.ini crashed the app. Opens every config file of every server. */
+    @Test fun everyConfigFileOpensInTheEditor() {
+        val core = app.container.core
+        val phpIni = javaClass.getResource("/php-ini-0.1.0.ini")!!.readText()
+        val targets = ServiceId.entries.flatMap { id -> core.servers.component(id).configFiles().indices.map { id to it } }
+        var current by androidx.compose.runtime.mutableStateOf(targets.first())
+        targets.forEach { (id, i) ->
+            val f = core.servers.component(id).configFiles()[i].file
+            f.parentFile!!.mkdirs()
+            f.writeText(if (f.name == "php.ini") phpIni else "# ${f.name}\nkey = \"value\"\n")
+        }
+        rule.setContent {
+            PhpServerTheme {
+                androidx.compose.runtime.key(current) { ConfigEditorScreen(current.first, current.second, onBack = {}) }
+            }
+        }
+        targets.forEach { t ->
+            current = t
+            val name = core.servers.component(t.first).configFiles()[t.second].label
+            waitText(name)
+            if (name == "php.ini") waitText("opcache.revalidate_freq")
+        }
     }
 
     @Test fun managedConfigIsReadOnly() {

@@ -61,9 +61,12 @@ private class HighlightTransformation(
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         if (raw.length > HIGHLIGHT_LIMIT) return TransformedText(text, OffsetMapping.Identity)
+        // Highlighting is cosmetic: any failure falls back to plain text instead of crashing the editor.
+        val tokens = runCatching { SyntaxHighlighter.tokenize(raw, language) }.getOrElse { emptyList() }
+            .filter { it.start in 0..raw.length && it.end in it.start..raw.length }
         val out = buildAnnotatedString {
             append(raw)
-            SyntaxHighlighter.tokenize(raw, language).forEach { t ->
+            tokens.forEach { t ->
                 val style = when (t.type) {
                     TokenType.COMMENT -> SpanStyle(color = colors.comment, fontStyle = FontStyle.Italic)
                     TokenType.STRING -> SpanStyle(color = colors.string)

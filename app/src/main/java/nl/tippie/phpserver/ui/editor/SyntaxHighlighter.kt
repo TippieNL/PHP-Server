@@ -13,8 +13,9 @@ data class Token(val start: Int, val end: Int, val type: TokenType)
  */
 object SyntaxHighlighter {
     private val number = Regex("""(?<![\w.$-])\d+(\.\d+)?[kKmMgGsSdhw]?(?![\w.])""")
-    private val nginxVar = Regex("""\$\{?\w+}?""")
-    private val apacheVar = Regex("""%\{[^}]*}|\$\{\w+}""")
+    // Literal braces are escaped: Android's regex engine (ICU) rejects a bare '}', the JVM does not.
+    private val nginxVar = Regex("""\$\{?\w+\}?""")
+    private val apacheVar = Regex("""%\{[^}]*\}|\$\{\w+\}""")
     private val sqlKeywords = Regex(
         """(?i)\b(select|from|where|insert|into|values|update|set|delete|create|drop|alter|table|database|index|""" +
             """grant|revoke|on|to|identified|by|user|join|left|right|inner|outer|group|order|having|limit|and|or|not|""" +
