@@ -52,7 +52,7 @@ python3 -I scripts/fetch_runtimes.py --arch aarch64
 
 # 2. Build
 ./gradlew :app:assembleDebug
-# → app/build/outputs/apk/debug/app-debug.apk  (~74 MB with all runtimes)
+# → app/build/outputs/apk/debug/app-debug.apk  (~88 MB with all runtimes)
 ```
 
 `runtime-dist/` and `.runtime-cache/` are generated and git-ignored. Without
@@ -82,7 +82,7 @@ adb shell settings put global settings_enable_monitor_phantom_procs false
 ## Test
 
 ```bash
-./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 89 JVM tests (incl. Robolectric)
+./gradlew :server-core:testDebugUnitTest :app:testDebugUnitTest   # 90 JVM tests (incl. Robolectric)
 scripts/check_regex_icu.sh         # every regex compiled with ICU, Android's regex engine
 ./gradlew :app:lintDebug                                           # 0 errors
 sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm/MariaDB on Ubuntu 24.04

@@ -7,7 +7,7 @@ behind PHP Server. Read it before changing anything in `server-core`.
 
 | Component | Source | Verdict | Notes |
 |---|---|---|---|
-| PHP 8.5 (CLI + FPM) | Termux `php`, `php-fpm` | ✅ Feasible | Bionic/PIE build. mysqli, pdo_mysql, mbstring, intl, openssl, curl, zip, sqlite3 are compiled in. `gd`/`sodium` are separate Termux packages (not bundled yet). |
+| PHP 8.5 (CLI + FPM) | Termux `php`, `php-fpm` | ✅ Feasible | Bionic/PIE build. mysqli, pdo_mysql, mbstring, intl, openssl, curl, zip, sqlite3 are compiled in. `gd` is bundled as a loadable extension (`php-gd`, same version) and switched per extension in the app; its libgd links AVIF/HEIF codecs (≈ +12 MB APK). `sodium` exists as a Termux package but is not bundled. |
 | Nginx 1.31 | Termux `nginx` | ✅ Feasible | `-p`, `-c`, `-e` override all compiled-in paths. |
 | Apache 2.4 | Termux `apache2` | ✅ Feasible | Modules are shared objects that link against each other (`libexec/apache2` is on `LD_LIBRARY_PATH`). Uses `mpm_worker`. |
 | Lighttpd 1.4 | Termux `lighttpd` | ✅ Feasible | fastcgi/rewrite/access are built in; others are loadable modules. |
