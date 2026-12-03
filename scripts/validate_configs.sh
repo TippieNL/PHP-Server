@@ -10,7 +10,7 @@
 # It does NOT verify Android-specific behaviour (W^X, SELinux, bionic binaries).
 #
 # Requirements (Ubuntu 24.04): nginx-core apache2-bin lighttpd php8.3-fpm php8.3-cli
-#   php8.3-mysql php8.3-mbstring php8.3-xml mariadb-server-core mariadb-client curl
+#   php8.3-mysql php8.3-mbstring php8.3-xml php8.3-gd mariadb-server-core mariadb-client curl
 # Usage: sudo scripts/validate_configs.sh        (root is needed to create a test user)
 set -euo pipefail
 
@@ -49,7 +49,11 @@ printf 'mimetype.assign = ( ".html" => "text/html", ".css" => "text/css", ".js" 
 grep -rl '@PREFIX@' "$WORK/conf" | xargs sed -i "s#@PREFIX@#$PREFIX#g"
 # Debian builds extensions as modules (Termux PHP has them compiled in): load the host's set
 # before the app's own ini files, which sort later and therefore still take precedence.
-for f in /etc/php/8.3/fpm/conf.d/*.ini; do cp "$f" "$WORK/conf/php/conf.d/00-host-$(basename "$f")"; done
+# gd is skipped on purpose: the app's managed ini (extension=gd) must be what loads it.
+for f in /etc/php/8.3/fpm/conf.d/*.ini; do
+  case "$f" in *-gd.ini) continue ;; esac
+  cp "$f" "$WORK/conf/php/conf.d/00-host-$(basename "$f")"
+done
 
 mkdir -p "$WORK"/{logs,run,tmp/sessions,htdocs,data}
 for d in client_body proxy fastcgi uwsgi scgi; do mkdir -p "$WORK/tmp/nginx/$d"; done
@@ -57,6 +61,13 @@ cat > "$WORK/htdocs/index.php" <<'PHP'
 <?php echo "phpserver-ok:" . PHP_VERSION . ":" . ini_get('memory_limit') . ":" . (ini_get('open_basedir') ? 'basedir' : 'nobasedir');
 PHP
 echo '<h1>static</h1>' > "$WORK/htdocs/static.html"
+cat > "$WORK/htdocs/gd.php" <<'PHP'
+<?php
+$im = imagecreatetruecolor(8, 8);
+imagefilledrectangle($im, 0, 0, 7, 7, imagecolorallocate($im, 0, 128, 255));
+header('Content-Type: image/png');
+imagepng($im);
+PHP
 echo 'SECRET=1' > "$WORK/htdocs/.env"
 # Test-only probe inside phpMyAdmin: shows which pool and restrictions handle it.
 PMA="$WORK/apps/phpmyadmin"
@@ -84,6 +95,8 @@ php_paths() {
     | grep -qx "$WORK/tmp|$WORK/tmp/sessions|$WORK/tmp"
 }
 check "php effective paths" php_paths
+php_gd_loaded() { as_user php -c "$C/php/php.ini" -m | grep -qx gd; }
+check "GD loaded via managed ini (CLI)" php_gd_loaded
 
 echo "== MariaDB (initialised like the app does)"
 cleanup() { pkill -u "$USER_NAME" 2>/dev/null || true; sleep 1; pkill -9 -u "$USER_NAME" 2>/dev/null || true; }
@@ -127,6 +140,7 @@ for spec in nginx:18080 apache:18081 lighttpd:18082; do
   name=${spec%%:*}; port=${spec##*:}; u="http://127.0.0.1:$port"
   check "$name PHP via FastCGI"           bash -c "curl -fsS $u/ | grep -q '^phpserver-ok:.*:256M:basedir$'"
   check "$name static file"               bash -c "curl -fsS $u/static.html | grep -q static"
+  check "$name GD renders a PNG"          bash -c "curl -fsS $u/gd.php -o $WORK/tmp/gd-$name.png && head -c4 $WORK/tmp/gd-$name.png | od -An -tx1 | grep -q '89 50 4e 47'"
   check "$name blocks .env"               status_is "$u/.env" 403 404
   check "$name /phpmyadmin redirects"     status_is "$u/phpmyadmin" 301
   check "$name phpMyAdmin login page"     bash -c "curl -fsS $u/phpmyadmin/ | grep -q 'pma_username'"

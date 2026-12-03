@@ -64,9 +64,11 @@ COMPONENTS: dict[str, dict] = {
         "data": ["etc/tls/cert.pem", "etc/tls/openssl.cnf"],
     },
     "php": {
-        "packages": ["php", "php-fpm"],
+        # php-gd: the GD image extension (gd.so) built from the same PHP source/version.
+        "packages": ["php", "php-fpm", "php-gd"],
         "executables": {"php": "bin/php", "php-fpm": "bin/php-fpm"},
-        "modules": [],
+        # Loadable PHP extensions (enabled per extension in the app's PHP settings).
+        "modules": ["lib/php/*.so"],
         "data": [],
     },
     "nginx": {

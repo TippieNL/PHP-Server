@@ -59,6 +59,10 @@ class RuntimeInstallerTest {
             assertTrue(it, File(paths.prefix, "libexec/apache2/$it.so").exists())
         }
 
+        // PHP's extension_dir (prefix/lib/php) contains every bundled loadable extension.
+        manifest.phpExtensions().forEach { assertTrue("extension $it", File(paths.prefix, "lib/php/$it.so").exists()) }
+        assertTrue(manifest.phpExtensions().contains("gd"))
+
         val env = RuntimeEnvironment(paths, installer)
         val ldPath = env.environment()["LD_LIBRARY_PATH"]!!.split(':')
         assertTrue(ldPath.any { it.endsWith("usr/lib") })

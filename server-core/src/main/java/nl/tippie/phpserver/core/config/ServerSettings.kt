@@ -37,6 +37,8 @@ data class ServerSettings(
     val wifiLock: Boolean = true,
     val wakeLock: Boolean = false,
     val logMaxSizeMb: Int = 5,
+    /** Bundled loadable PHP extensions the user switched off (new extensions default to on). */
+    val phpDisabledExtensions: Set<String> = emptySet(),
     /** URL path phpMyAdmin is served at, without slashes. */
     val phpMyAdminPath: String = "phpmyadmin",
 ) {

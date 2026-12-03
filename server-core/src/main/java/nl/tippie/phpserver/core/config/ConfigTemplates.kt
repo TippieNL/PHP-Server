@@ -333,7 +333,16 @@ object ConfigTemplates {
         |opcache.revalidate_freq = 2
         |""".trimMargin()
 
-    fun phpManagedIni(p: Paths, php: PhpSettings, documentRoot: String, mysqlSocket: String) = buildString {
+    /** Extension names are validated to plain identifiers before they are written into the ini. */
+    private val extensionName = Regex("^[a-z0-9_]+$")
+
+    fun phpManagedIni(
+        p: Paths,
+        php: PhpSettings,
+        documentRoot: String,
+        mysqlSocket: String,
+        extensions: List<String> = emptyList(),
+    ) = buildString {
         appendLine(MANAGED_HEADER.prependIndent("; "))
         appendLine()
         appendLine("; Runtime paths. The Termux-built PHP has /data/data/com.termux/... compiled in as")
@@ -348,6 +357,12 @@ object ConfigTemplates {
         appendLine("pdo_mysql.default_socket = \"$mysqlSocket\"")
         appendLine("openssl.cafile = \"${p.prefix}/etc/tls/cert.pem\"")
         appendLine("curl.cainfo = \"${p.prefix}/etc/tls/cert.pem\"")
+        val loadable = extensions.filter { extensionName.matches(it) }
+        if (loadable.isNotEmpty()) {
+            appendLine()
+            appendLine("; Loadable extensions enabled in the app (Servers › PHP-FPM › Extensions)")
+            loadable.forEach { appendLine("extension=$it") }
+        }
         appendLine()
         appendLine("; PHP settings from the app")
         appendLine("memory_limit = ${php.memoryLimit}")

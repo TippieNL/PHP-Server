@@ -103,6 +103,17 @@ class ServerViewModel(private val c: AppContainer, val id: ServiceId) : ViewMode
         return errors
     }
 
+    /** Loadable PHP extensions bundled with the runtime (e.g. gd). */
+    val phpExtensions: List<String> get() = core.servers.phpFpm.availableExtensions()
+
+    fun setExtensionEnabled(name: String, enabled: Boolean) = viewModelScope.launch {
+        core.settings.update { s ->
+            s.copy(phpDisabledExtensions = if (enabled) s.phpDisabledExtensions - name else s.phpDisabledExtensions + name)
+        }
+        _message.value = if (status.value.isRunning) "Restart PHP-FPM to ${if (enabled) "load" else "unload"} $name" else
+            "$name will be ${if (enabled) "loaded" else "skipped"} when PHP-FPM starts"
+    }
+
     fun loadPhpInfo() = viewModelScope.launch {
         val v = core.php.version()
         val m = core.php.modules()

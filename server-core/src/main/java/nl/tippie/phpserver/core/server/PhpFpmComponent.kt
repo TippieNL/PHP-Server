@@ -68,7 +68,12 @@ class PhpFpmComponent(ctx: ComponentContext) : ProcessServerComponent(ServiceId.
 
     private fun managedIniContent(settings: ServerSettings) = ConfigTemplates.phpManagedIni(
         ctx.templatePaths, settings.php, settings.documentRoot.trimEnd('/'), ctx.paths.mariadbSocket.absolutePath,
+        extensions = enabledExtensions(settings),
     )
+
+    /** Bundled loadable extensions (the .so files in lib/php) minus those switched off in the app. */
+    fun availableExtensions(): List<String> = ctx.installer.manifest?.phpExtensions().orEmpty()
+    fun enabledExtensions(settings: ServerSettings): List<String> = availableExtensions() - settings.phpDisabledExtensions
 
 
     private fun base() = listOf(

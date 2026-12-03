@@ -142,6 +142,21 @@ class Diagnostics(
                 if (v.ok) CheckResult("PHP execution", CheckStatus.PASS, "PHP ${v.output.trim()} (CLI)")
                 else CheckResult("PHP execution", CheckStatus.FAIL, v.output.take(500).ifBlank { "exit ${v.exitCode}" })
             )
+            val wanted = manager.phpFpm.enabledExtensions(s)
+            if (wanted.isNotEmpty()) {
+                val m = php.modules()
+                val loaded = m.output.lines().map { it.trim().lowercase() }.toSet()
+                val missing = wanted.filterNot { it.lowercase() in loaded }
+                emit(
+                    if (m.ok && missing.isEmpty()) CheckResult("PHP extensions", CheckStatus.PASS, "Loaded: ${wanted.joinToString()}")
+                    else CheckResult(
+                        "PHP extensions", CheckStatus.FAIL,
+                        "Not loaded: ${missing.joinToString().ifEmpty { wanted.joinToString() }}. " +
+                            m.output.lines().filter { it.contains("Warning") || it.contains("Unable") }.joinToString(" ").take(400),
+                        "Reinstall the runtimes in Settings; if it persists, switch the extension off in PHP-FPM › Extensions.",
+                    )
+                )
+            }
             emit(phpThroughWebServer(s.documentRoot, port, listening))
         }
 

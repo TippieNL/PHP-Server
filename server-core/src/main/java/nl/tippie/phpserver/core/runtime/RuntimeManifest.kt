@@ -27,6 +27,12 @@ data class RuntimeManifest(
 
     fun hasComponent(key: String): Boolean = components.containsKey(key)
 
+    /** Loadable PHP extensions bundled as lib/php/<name>.so (e.g. "gd"); compiled-in ones are not listed. */
+    fun phpExtensions(): List<String> = components["php"]?.modules.orEmpty()
+        .filter { it.startsWith("lib/php/") && it.endsWith(".so") }
+        .map { it.removePrefix("lib/php/").removeSuffix(".so") }
+        .sorted()
+
     companion object {
         fun parse(json: String): RuntimeManifest {
             val o = JSONObject(json)

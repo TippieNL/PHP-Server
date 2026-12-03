@@ -89,6 +89,10 @@ class CoreLogicTest {
         m.executables.values.forEach { assertTrue("missing ${it.lib}", File(libs, it.lib).isFile) }
         m.links.values.toSet().forEach { assertTrue("missing $it", File(libs, it).isFile) }
         m.links.values.forEach { assertTrue("bad native lib name $it", Regex("^lib[A-Za-z0-9._+-]+\\.so$").matches(it)) }
+        // GD is bundled as a loadable extension and linked where extension_dir points.
+        assertTrue(m.phpExtensions().contains("gd"))
+        assertTrue(m.links.containsKey("lib/php/gd.so"))
+        assertTrue("libgd dependency linked", m.links.containsKey("lib/libgd.so"))
     }
 
     // ------------------------------------------------------------------ logs

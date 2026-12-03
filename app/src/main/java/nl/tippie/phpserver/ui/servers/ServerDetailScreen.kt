@@ -300,6 +300,15 @@ private fun PhpSection(s: ServerSettings, vm: ServerViewModel) {
         }) { Text("Save PHP settings") }
     }
 
+    if (vm.phpExtensions.isNotEmpty()) SectionCard(title = "Extensions") {
+        Text("Loadable extensions bundled with PHP. Common ones (mysqli, pdo_mysql, mbstring, intl, curl, zip, " +
+            "openssl, …) are built in and always available.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        vm.phpExtensions.forEach { ext ->
+            SwitchRow(ext, EXTENSION_INFO[ext], ext !in s.phpDisabledExtensions) { vm.setExtensionEnabled(ext, it) }
+        }
+    }
+
     SectionCard(title = "PHP runtime") {
         when {
             info == null -> Text("Run the PHP binary to show its version and compiled-in extensions.")
@@ -313,6 +322,11 @@ private fun PhpSection(s: ServerSettings, vm: ServerViewModel) {
         OutlinedButton(onClick = { vm.loadPhpInfo() }) { Text(if (info == null) "Load PHP info" else "Reload") }
     }
 }
+
+private val EXTENSION_INFO = mapOf(
+    "gd" to "Image processing: thumbnails, resizing, captchas (JPEG, PNG, GIF, WebP, AVIF, BMP; FreeType text)",
+    "sodium" to "Modern cryptography (libsodium)",
+)
 
 @Composable
 private fun PhpField(label: String, value: String, error: String?, type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) {

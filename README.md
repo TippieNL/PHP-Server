@@ -17,7 +17,7 @@ modern UI and a modular architecture.
 |---|---|
 | Servers | Start/stop/restart Nginx, Apache, Lighttpd, PHP-FPM, MariaDB; readiness probes; crash detection and auto-restart; port-conflict detection; default web server; per-server ports; LAN toggle |
 | Background | Foreground service with live status notification (Stop all / Restart), crash alerts, recovery after process kill, boot start, Wi-Fi/wake locks, battery-optimisation guidance |
-| PHP | php.ini quick settings, open_basedir sandbox, version/extension info, FastCGI via unix socket |
+| PHP | php.ini quick settings, open_basedir sandbox, version/extension info, FastCGI via unix socket; loadable extensions with on/off switches (GD bundled: JPEG, PNG, GIF, WebP, AVIF, FreeType) |
 | MariaDB | First-start initialisation, random root password in the Android Keystore, local-only by default |
 | Databases | Overview (version, uptime, connections), create/drop databases (typed confirmation), tables, users (create, password, grant/revoke per database, delete; root and system accounts protected), backups (create, restore, save to device, delete), export/import .sql/.sql.gz via the system file picker |
 | SQL editor | Syntax highlighting, run all or selection, per-statement results with affected rows, NULL vs 'NULL', result grid (tap a cell for the full value), confirmation before DROP/DELETE/UPDATE/ALTER/…, history with passwords redacted |
@@ -105,8 +105,8 @@ sudo scripts/validate_configs.sh   # real nginx/apache/lighttpd/php-fpm/MariaDB 
 |---|---|
 | Runtime packaging: 47 Termux packages → 180 ELF files, dependency closure complete | ✅ |
 | APK contains all binaries byte-identical, `extractNativeLibs=true`, specialUse FGS | ✅ |
-| JVM + Robolectric tests (unit, process lifecycle with real processes, runtime install, UI, service) | ✅ 89/89 (live-DB test runs in the validation script) |
-| Generated configs with real Nginx 1.24, Apache 2.4.58, Lighttpd 1.4.74, PHP-FPM 8.3, MariaDB 10.11, incl. phpMyAdmin install + real login on all three web servers, and the database layer (SQL editor, users, backup/restore, import) against a live MariaDB | ✅ 44/44 |
+| JVM + Robolectric tests (unit, process lifecycle with real processes, runtime install, UI, service) | ✅ 90/90 (live-DB test runs in the validation script) |
+| Generated configs with real Nginx 1.24, Apache 2.4.58, Lighttpd 1.4.74, PHP-FPM 8.3, MariaDB 10.11, incl. phpMyAdmin install + real login on all three web servers, and the database layer (SQL editor, users, backup/restore, import) against a live MariaDB | ✅ 48/48 |
 | MariaDB bootstrap SQL + root password scheme (MariaDB 10.11 on Linux) | ✅ |
 | Android lint | ✅ 0 errors |
 | **On an Android device** (exec from nativeLibraryDir, symlinked libs, SELinux, FGS) | ⚠️ not yet tested: no device or emulator was available in the build environment |

@@ -86,6 +86,17 @@ class ConfigTemplatesTest {
         ).forEach { (k, v) -> assertTrue("missing $k = $v", ini.lines().contains("$k = $v")) }
     }
 
+    @Test fun managedIniLoadsEnabledExtensionsOnly() {
+        val on = ConfigTemplates.phpManagedIni(p, PhpSettings(), "/d", "/s", extensions = listOf("gd", "sodium"))
+        assertTrue(on.lines().contains("extension=gd"))
+        assertTrue(on.lines().contains("extension=sodium"))
+        val off = ConfigTemplates.phpManagedIni(p, PhpSettings(), "/d", "/s", extensions = emptyList())
+        assertFalse(off.contains("extension="))
+        // Names are written into the ini: anything but a plain identifier is dropped.
+        val evil = ConfigTemplates.phpManagedIni(p, PhpSettings(), "/d", "/s", extensions = listOf("gd\nopen_basedir=", "../x"))
+        assertFalse(evil.contains("extension="))
+    }
+
     @Test fun noTemplateReferencesTheTermuxPrefix() {
         listOf(
             ConfigTemplates.nginxMain(p), ConfigTemplates.nginxSite(p, site), ConfigTemplates.apacheMain(p),
@@ -137,7 +148,7 @@ class ConfigTemplatesTest {
         w("conf/lighttpd/managed.conf", ConfigTemplates.lighttpdSite(s.copy(port = 18082)))
         w("conf/php/php.ini", ConfigTemplates.phpIni(paths))
         w("conf/php/php-fpm.conf", ConfigTemplates.phpFpmMain(paths, "$root/run/php-fpm.sock"))
-        w("conf/php/conf.d/99-phpserver.ini", ConfigTemplates.phpManagedIni(paths, PhpSettings(), "$root/htdocs", "$root/run/mysqld.sock"))
+        w("conf/php/conf.d/99-phpserver.ini", ConfigTemplates.phpManagedIni(paths, PhpSettings(), "$root/htdocs", "$root/run/mysqld.sock", extensions = listOf("gd")))
         w("conf/mariadb/my.cnf", ConfigTemplates.mariadbMain())
     }
 
